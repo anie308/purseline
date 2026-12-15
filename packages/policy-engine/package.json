@@ -1,0 +1,8 @@
+{
+  "name": "@agent-wallet/policy-engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "test": "vitest run --coverage", "typecheck": "tsc -p ." }
+}

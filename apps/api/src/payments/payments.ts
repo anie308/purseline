@@ -1,0 +1,528 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type { DataSource } from 'typeorm';
+import { parseTransferEvent, verifySignature, type KoraGateway } from '@agent-wallet/kora-client';
+import { evaluate, type Decision, type Policy, type PolicyInput } from '@agent-wallet/policy-engine';
+import { audit, type Actor } from '../audit/audit';
+import { one, sql, type Row, type Tx } from '../db';
+import { koraUnavailable, UserError } from '../errors';
+import { post } from '../ledger/ledger';
+import { hashToken } from '../owner/owner';
+import { canMove, type IntentStatus } from './state-machine';
+
+// Lock order everywhere: agent row, then intent row, then the audit chain.
+
+export interface PaymentRequest {
+  payeeId: string;
+  amount: bigint;
+  currency: string;
+  purpose: string;
+  idempotencyKey: string;
+}
+
+/** What the agent sees. It never includes the approval token. */
+export interface PaymentView {
+  intentId: string;
+  status: IntentStatus;
+  reasons: { code: string; message: string }[];
+}
+
+export interface SpendingLimits {
+  agentStatus: 'active' | 'paused' | 'revoked';
+  policy: Policy | null;
+  usage: PolicyInput['usage'];
+  /** Payees the owner has allowed and Kora has verified. */
+  payees: { id: string; name: string; verifiedName: string }[];
+}
+
+export interface PendingApproval {
+  approvalId: string;
+  intentId: string;
+  agentName: string;
+  payeeName: string;
+  verifiedName: string;
+  amount: bigint;
+  currency: string;
+  purpose: string;
+  expiresAt: Date;
+}
+
+export interface ApprovalNotice {
+  approvalId: string;
+  ownerId: string;
+  /** For the owner only. */
+  token: string;
+  amount: bigint;
+  currency: string;
+  payeeName: string;
+  purpose: string;
+  expiresAt: Date;
+}
+
+export interface PaymentsOptions {
+  db: DataSource;
+  kora: KoraGateway;
+  webhookSecret: string;
+  notifyOwner: (notice: ApprovalNotice) => Promise<void>;
+  now?: () => Date;
+  approvalMinutes?: number;
+  /** How long Kora may say "not found" before we accept that a payout never existed. */
+  notFoundGraceMinutes?: number;
+}
+
+const UUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+export class PaymentsService {
+  private readonly db: DataSource;
+  private readonly kora: KoraGateway;
+  private readonly now: () => Date;
+
+  constructor(private readonly options: PaymentsOptions) {
+    this.db = options.db;
+    this.kora = options.kora;
+    this.now = options.now ?? (() => new Date());
+  }
+
+  /** The only way an agent can ask for money to move. */
+  async requestPayment(agentId: string, request: PaymentRequest): Promise<PaymentView> {
+    if (!request.idempotencyKey || request.idempotencyKey.length > 200) {
+      throw new UserError('idempotency_key must be 1 to 200 characters.');
+    }
+    if (!request.purpose.trim() || request.purpose.length > 500) {
+      throw new UserError('purpose must be 1 to 500 characters.');
+    }
+    if (request.amount > BigInt(Number.MAX_SAFE_INTEGER)) throw new UserError('The amount is too large.');
+
+    const { view, notice } = await this.db.transaction(async (tx) => {
+      // This lock makes an agent's requests run one at a time, so two cannot spend the same budget.
+      const agent = await lockAgent(tx, agentId);
+
+      const existing = await one(
+        tx,
+        'SELECT * FROM payment_intents WHERE agent_id = $1 AND idempotency_key = $2',
+        [agentId, request.idempotencyKey],
+      );
+      if (existing) {
+        const same =
+          existing.requested_payee === request.payeeId &&
+          BigInt(existing.amount) === request.amount &&
+          existing.currency === request.currency &&
+          existing.purpose === request.purpose;
+        if (!same) throw new UserError('This idempotency_key was already used for a different payment.', 409);
+        return { view: toView(existing), notice: null };
+      }
+
+      const now = this.now();
+      const payee = UUID.test(request.payeeId)
+        ? await one(tx, 'SELECT * FROM payees WHERE id = $1 AND owner_id = $2', [request.payeeId, agent.owner_id])
+        : undefined;
+      const decision = await this.decide(tx, now, agent, payee, request.amount, request.currency, false);
+      const status = ({ allow: 'approved', hold: 'held', deny: 'denied' } as const)[decision.outcome];
+
+      const id = randomUUID();
+      const intent = await one(
+        tx,
+        `INSERT INTO payment_intents (id, agent_id, payee_id, requested_payee, amount, currency, purpose,
+           idempotency_key, status, decision, decision_reasons, policy_version, reference, created_at, reserved_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING *`,
+        [
+          id, agentId, payee?.id ?? null, request.payeeId, request.amount.toString(), request.currency,
+          request.purpose, request.idempotencyKey, status, decision.outcome, JSON.stringify(decision.reasons),
+          decision.policyVersion, `aw-${id}`, now, status === 'approved' ? now : null,
+        ],
+      );
+      if (status === 'approved') await post(tx, now, 'reserve', toLedger(intent!));
+
+      let notice: ApprovalNotice | null = null;
+      if (status === 'held') {
+        const approvalId = randomUUID();
+        const token = randomBytes(32).toString('base64url');
+        const expiresAt = new Date(now.getTime() + (this.options.approvalMinutes ?? 15) * 60_000);
+        await tx.query(
+          'INSERT INTO approvals (id, intent_id, token_hash, expires_at) VALUES ($1, $2, $3, $4)',
+          [approvalId, id, hashToken(token), expiresAt],
+        );
+        notice = {
+          approvalId, ownerId: agent.owner_id, token, amount: request.amount, currency: request.currency,
+          payeeName: payee!.name, purpose: request.purpose, expiresAt,
+        };
+      }
+      await audit(tx, now, `agent:${agentId}`, 'payment.requested', agentId, { intentId: id, ...request, decision });
+      return { view: toView(intent!), notice };
+    });
+
+    if (notice) {
+      // The hold is already saved and shows on the dashboard, so a failed message must not lose it.
+      await this.options.notifyOwner(notice).catch(() =>
+        this.db.transaction((tx) =>
+          audit(tx, this.now(), 'system', 'approval.notify_failed', agentId, { intentId: view.intentId }),
+        ),
+      );
+    }
+    if (view.status !== 'approved') return view;
+    await this.dispatch(view.intentId);
+    return this.getPayment(agentId, view.intentId);
+  }
+
+  async getPayment(agentId: string, intentId: string): Promise<PaymentView> {
+    const row = UUID.test(intentId)
+      ? await one(this.db.manager, 'SELECT * FROM payment_intents WHERE id = $1 AND agent_id = $2', [intentId, agentId])
+      : undefined;
+    if (!row) throw new UserError('Payment not found.', 404);
+    return toView(row);
+  }
+
+  async getLimits(agentId: string): Promise<SpendingLimits> {
+    const tx = this.db.manager;
+    const agent = await one(tx, 'SELECT * FROM agents WHERE id = $1', [agentId]);
+    if (!agent) throw new UserError('Agent not found.', 404);
+    const payees = await sql(
+      tx,
+      `SELECT id, name, verified_name AS "verifiedName" FROM payees
+       WHERE owner_id = $1 AND allowlisted AND verified_name IS NOT NULL ORDER BY name`,
+      [agent.owner_id],
+    );
+    return {
+      agentStatus: agent.status,
+      policy: await loadPolicy(tx, agentId),
+      usage: await loadUsage(tx, agentId, this.now()),
+      payees: payees as SpendingLimits['payees'],
+    };
+  }
+
+  /** Reads from Kora are logged too, so the audit trail shows everything an agent did. */
+  async checkBalance(agentId: string, currency: string): Promise<bigint> {
+    const balance = await this.kora.availableBalance(currency).catch(koraUnavailable);
+    await this.db.transaction((tx) =>
+      audit(tx, this.now(), `agent:${agentId}`, 'balance.checked', agentId, { currency }),
+    );
+    return balance;
+  }
+
+  async lookUpAccount(agentId: string, bankCode: string, accountNumber: string, currency: string): Promise<string | null> {
+    const name = await this.kora.resolveAccount(bankCode, accountNumber, currency).catch(koraUnavailable);
+    await this.db.transaction((tx) =>
+      audit(tx, this.now(), `agent:${agentId}`, 'account.looked_up', agentId, { bankCode, accountNumber, name }),
+    );
+    return name;
+  }
+
+  async listPendingApprovals(ownerId: string): Promise<PendingApproval[]> {
+    return this.pendingApprovals('g.owner_id = $2', ownerId);
+  }
+
+  /** For the confirmation page. Looking never uses the link up. */
+  async findPendingApprovalByToken(token: string): Promise<PendingApproval | undefined> {
+    return (await this.pendingApprovals('a.token_hash = $2', hashToken(token)))[0];
+  }
+
+  private async pendingApprovals(where: string, param: string): Promise<PendingApproval[]> {
+    const rows = await sql(
+      this.db.manager,
+      `SELECT a.id AS "approvalId", i.id AS "intentId", g.name AS "agentName", p.name AS "payeeName",
+              p.verified_name AS "verifiedName", i.amount, i.currency, i.purpose, a.expires_at AS "expiresAt"
+       FROM approvals a JOIN payment_intents i ON i.id = a.intent_id
+       JOIN agents g ON g.id = i.agent_id JOIN payees p ON p.id = i.payee_id
+       WHERE a.decision IS NULL AND a.expires_at > $1 AND ${where} ORDER BY a.expires_at`,
+      [this.now(), param],
+    );
+    return rows.map((r) => ({ ...r, amount: BigInt(r.amount) }) as PendingApproval);
+  }
+
+  /** Dashboard approval. The caller must already be logged in as this owner. */
+  async decideApproval(ownerId: string, approvalId: string, choice: 'approve' | 'deny'): Promise<PaymentView> {
+    if (!UUID.test(approvalId)) throw new UserError('Approval not found.', 404);
+    return this.resolveApproval('a.id = $1 AND g.owner_id = $2', [approvalId, ownerId], choice, 'dashboard');
+  }
+
+  /** Approval by one-time link. The token is 256 random bits and only its hash is stored. */
+  async decideApprovalByToken(token: string, choice: 'approve' | 'deny'): Promise<PaymentView> {
+    return this.resolveApproval('a.token_hash = $1', [hashToken(token)], choice, 'link');
+  }
+
+  private async resolveApproval(
+    where: string, params: unknown[], choice: 'approve' | 'deny', channel: string,
+  ): Promise<PaymentView> {
+    const result = await this.db.transaction(async (tx) => {
+      const found = await one(
+        tx,
+        `SELECT a.id, i.id AS intent_id, i.agent_id FROM approvals a
+         JOIN payment_intents i ON i.id = a.intent_id JOIN agents g ON g.id = i.agent_id WHERE ${where}`,
+        params,
+      );
+      if (!found) throw new UserError('Approval not found.', 404);
+      const agent = await lockAgent(tx, found.agent_id);
+      const intent = await lockIntent(tx, found.intent_id);
+      const approval = (await one(tx, 'SELECT * FROM approvals WHERE id = $1', [found.id]))!;
+      if (approval.decision) throw new UserError('This approval was already used or has expired.', 409);
+
+      const now = this.now();
+      if (approval.expires_at <= now) return this.expire(tx, now, approval, intent);
+
+      const actor: Actor = `owner:${agent.owner_id}`;
+      await tx.query(
+        'UPDATE approvals SET decision = $2, decided_by = $3, decided_at = $4, channel = $5 WHERE id = $1',
+        [approval.id, choice, agent.owner_id, now, channel],
+      );
+      if (choice === 'deny') {
+        const reason = { code: 'DENIED_BY_OWNER', message: 'The owner denied this payment.' };
+        const denied = await this.move(tx, intent, 'denied', [reason]);
+        await audit(tx, now, actor, 'approval.denied', agent.id, { intentId: intent.id, channel });
+        return toView(denied);
+      }
+
+      const payee = await one(tx, 'SELECT * FROM payees WHERE id = $1', [intent.payee_id]);
+      const decision = await this.decide(tx, now, agent, payee, BigInt(intent.amount), intent.currency, true);
+      const allowed = decision.outcome === 'allow';
+      const moved = await this.move(tx, intent, allowed ? 'approved' : 'denied', decision.reasons);
+      await tx.query(
+        'UPDATE payment_intents SET policy_version = $2, decision = $3, reserved_at = $4 WHERE id = $1',
+        [intent.id, decision.policyVersion, decision.outcome, allowed ? now : null],
+      );
+      if (allowed) await post(tx, now, 'reserve', toLedger(intent));
+      await audit(tx, now, actor, 'approval.approved', agent.id, { intentId: intent.id, channel, recheck: decision });
+      return toView(moved);
+    });
+
+    if (result.status !== 'approved') return result;
+    await this.dispatch(result.intentId);
+    return toView((await one(this.db.manager, 'SELECT * FROM payment_intents WHERE id = $1', [result.intentId]))!);
+  }
+
+  async expireStaleApprovals(): Promise<void> {
+    const stale = await sql(
+      this.db.manager,
+      `SELECT a.id, i.id AS intent_id, i.agent_id FROM approvals a JOIN payment_intents i ON i.id = a.intent_id
+       WHERE a.decision IS NULL AND a.expires_at <= $1`,
+      [this.now()],
+    );
+    for (const row of stale) {
+      await this.db.transaction(async (tx) => {
+        await lockAgent(tx, row.agent_id);
+        const intent = await lockIntent(tx, row.intent_id);
+        const approval = (await one(tx, 'SELECT * FROM approvals WHERE id = $1', [row.id]))!;
+        if (!approval.decision) await this.expire(tx, this.now(), approval, intent);
+      });
+    }
+  }
+
+  private async expire(tx: Tx, now: Date, approval: Row, intent: Row): Promise<PaymentView> {
+    await tx.query(`UPDATE approvals SET decision = 'expired', decided_at = $2 WHERE id = $1`, [approval.id, now]);
+    const reason = { code: 'APPROVAL_EXPIRED', message: 'The owner did not answer in time.' };
+    const denied = await this.move(tx, intent, 'denied', [reason]);
+    await audit(tx, now, 'system', 'approval.expired', intent.agent_id, { intentId: intent.id });
+    return toView(denied);
+  }
+
+  /**
+   * Sends one approved payment to Kora. The move to `processing` is committed
+   * before the call, so a crash or a second caller can never send it twice.
+   */
+  private async dispatch(intentId: string): Promise<void> {
+    const ready = await this.db.transaction(async (tx) => {
+      const found = await one(tx, 'SELECT agent_id FROM payment_intents WHERE id = $1', [intentId]);
+      const agent = await lockAgent(tx, found!.agent_id);
+      const intent = await lockIntent(tx, intentId);
+      if (intent.status !== 'approved') return null;
+      const now = this.now();
+      if (agent.status !== 'active') {
+        await this.finish(tx, now, intent, 'failed', 'agent is not active');
+        return null;
+      }
+      const payee = (await one(tx, 'SELECT * FROM payees WHERE id = $1', [intent.payee_id]))!;
+      const owner = (await one(tx, 'SELECT * FROM owners WHERE id = $1', [agent.owner_id]))!;
+      await this.move(tx, intent, 'processing');
+      await tx.query('UPDATE payment_intents SET dispatched_at = $2 WHERE id = $1', [intentId, now]);
+      await audit(tx, now, 'system', 'kora.payout_sent', agent.id, { intentId, reference: intent.reference });
+      return { intent, payee, owner };
+    });
+    if (!ready) return;
+
+    const { intent, payee, owner } = ready;
+    const result = await this.kora
+      .payout({
+        reference: intent.reference,
+        amount: BigInt(intent.amount),
+        currency: intent.currency,
+        bankCode: payee.bank_code,
+        accountNumber: payee.account_number,
+        narration: intent.purpose.slice(0, 100),
+        customer: { name: payee.name, email: owner.email },
+      })
+      .catch((error: unknown) => ({ kind: 'unknown' as const, message: String(error) }));
+
+    await this.db.transaction(async (tx) => {
+      await lockAgent(tx, intent.agent_id);
+      const current = await lockIntent(tx, intentId);
+      const now = this.now();
+      await audit(tx, now, 'system', 'kora.payout_response', intent.agent_id, { intentId, ...result });
+      // Only a documented pre-payout error releases the money. Anything else waits for Kora.
+      if (result.kind === 'rejected' && current.status === 'processing') {
+        await this.finish(tx, now, current, 'failed', result.message);
+      }
+    });
+  }
+
+  /** Throws on a bad signature or a processing error, so Kora retries. */
+  async handleKoraWebhook(
+    rawBody: string, signature: string | undefined,
+  ): Promise<'applied' | 'duplicate' | 'ignored'> {
+    if (!verifySignature(rawBody, signature, this.options.webhookSecret)) throw new UserError('Invalid signature.', 401);
+    const event = parseTransferEvent(rawBody);
+    if (!event) return 'ignored';
+
+    return this.db.transaction(async (tx) => {
+      const found = await one(tx, 'SELECT id, agent_id FROM payment_intents WHERE reference = $1', [event.reference]);
+      if (!found) return 'ignored';
+      await lockAgent(tx, found.agent_id);
+      const intent = await lockIntent(tx, found.id);
+
+      // Kora documents no event id, so the digest of the body identifies a replay.
+      const inserted = await one(
+        tx,
+        `INSERT INTO webhook_events (dedupe_key, raw_json, processed_at) VALUES ($1, $2, $3)
+         ON CONFLICT DO NOTHING RETURNING id`,
+        [createHash('sha256').update(rawBody).digest('hex'), rawBody, this.now()],
+      );
+      if (!inserted) return 'duplicate';
+      const status = event.event === 'transfer.success' ? 'success' : 'failed';
+      await this.applyKoraStatus(tx, intent, status, event.amount, event.currency, 'webhook');
+      return 'applied';
+    });
+  }
+
+  /** Run on a schedule: finishes anything a crash, timeout or lost webhook left behind. */
+  async reconcile(): Promise<void> {
+    await this.expireStaleApprovals();
+    for (const row of await sql(this.db.manager, `SELECT id FROM payment_intents WHERE status = 'approved'`)) {
+      await this.dispatch(row.id);
+    }
+    for (const row of await sql(this.db.manager, `SELECT * FROM payment_intents WHERE status = 'processing'`)) {
+      const lookup = await this.kora
+        .getPayout(row.reference)
+        .catch((error: unknown) => ({ kind: 'unknown' as const, message: String(error) }));
+      if (lookup.kind === 'unknown') continue;
+      await this.db.transaction(async (tx) => {
+        await lockAgent(tx, row.agent_id);
+        const intent = await lockIntent(tx, row.id);
+        if (intent.status !== 'processing') return;
+        if (lookup.kind === 'found') {
+          if (lookup.status !== 'processing') {
+            await this.applyKoraStatus(tx, intent, lookup.status, lookup.amount, lookup.currency, 'reconcile');
+          }
+          return;
+        }
+        const now = this.now();
+        const graceMs = (this.options.notFoundGraceMinutes ?? 30) * 60_000;
+        if (now.getTime() - (intent.dispatched_at as Date).getTime() >= graceMs) {
+          await this.finish(tx, now, intent, 'failed', 'Kora has no record of this payout');
+        }
+      });
+    }
+  }
+
+  private async applyKoraStatus(
+    tx: Tx, intent: Row, status: 'success' | 'failed', amount: bigint, currency: string, source: string,
+  ): Promise<void> {
+    const now = this.now();
+    const target = status === 'success' ? 'succeeded' : 'failed';
+    if (intent.status === target) return;
+    const matches = amount === BigInt(intent.amount) && currency === intent.currency;
+    if (!matches || !canMove(intent.status, target)) {
+      // Never guess with money: change nothing and leave a record for the owner.
+      await audit(tx, now, 'system', 'payment.conflict', intent.agent_id, {
+        intentId: intent.id, source, ourStatus: intent.status, koraStatus: status, amount, currency,
+      });
+      return;
+    }
+    await this.finish(tx, now, intent, target, source);
+  }
+
+  private async finish(tx: Tx, now: Date, intent: Row, to: 'succeeded' | 'failed', detail: string): Promise<void> {
+    const late = intent.status === 'failed';
+    await this.move(tx, intent, to);
+    await post(tx, now, to === 'failed' ? 'release' : late ? 'late_settle' : 'settle', toLedger(intent));
+    const action = late ? 'payment.late_success' : `payment.${to}`;
+    await audit(tx, now, 'system', action, intent.agent_id, { intentId: intent.id, detail });
+  }
+
+  private async move(tx: Tx, intent: Row, to: IntentStatus, reasons?: PaymentView['reasons']): Promise<Row> {
+    if (!canMove(intent.status, to)) throw new Error(`Payment ${intent.id} cannot go from ${intent.status} to ${to}`);
+    const moved = await one(
+      tx,
+      `UPDATE payment_intents SET status = $2, decision_reasons = coalesce($3::jsonb, decision_reasons)
+       WHERE id = $1 RETURNING *`,
+      [intent.id, to, reasons ? JSON.stringify(reasons) : null],
+    );
+    return moved!;
+  }
+
+  private async decide(
+    tx: Tx, now: Date, agent: Row, payee: Row | undefined, amount: bigint, currency: string, ownerApproved: boolean,
+  ): Promise<Decision> {
+    return evaluate({
+      agentStatus: agent.status,
+      policy: await loadPolicy(tx, agent.id),
+      payee: payee ? { allowlisted: payee.allowlisted, verifiedName: payee.verified_name } : null,
+      amount,
+      currency,
+      usage: await loadUsage(tx, agent.id, now),
+      ownerApproved,
+    });
+  }
+}
+
+async function loadPolicy(tx: Tx, agentId: string): Promise<Policy | null> {
+  const p = await one(tx, 'SELECT * FROM policies WHERE agent_id = $1 ORDER BY version DESC LIMIT 1', [agentId]);
+  if (!p) return null;
+  return {
+    version: p.version,
+    currency: p.currency,
+    perTxnCap: BigInt(p.per_txn_cap),
+    dailyBudget: BigInt(p.daily_budget),
+    monthlyBudget: BigInt(p.monthly_budget),
+    approvalThreshold: BigInt(p.approval_threshold),
+    maxTxnsPerHour: p.max_txns_per_hour,
+  };
+}
+
+/** Budgets reset at midnight in Lagos. Every request uses an hourly slot; a held one uses no budget yet. */
+async function loadUsage(tx: Tx, agentId: string, now: Date): Promise<PolicyInput['usage']> {
+  const usage = await one(
+    tx,
+    `WITH used AS (
+       SELECT amount, reserved_at FROM payment_intents
+       WHERE agent_id = $1 AND status IN ('approved', 'processing', 'succeeded')
+     )
+     SELECT
+       (SELECT coalesce(sum(amount), 0) FROM used WHERE reserved_at >=
+         date_trunc('day', $2::timestamptz AT TIME ZONE 'Africa/Lagos') AT TIME ZONE 'Africa/Lagos') AS today,
+       (SELECT coalesce(sum(amount), 0) FROM used WHERE reserved_at >=
+         date_trunc('month', $2::timestamptz AT TIME ZONE 'Africa/Lagos') AT TIME ZONE 'Africa/Lagos') AS month,
+       (SELECT count(*) FROM payment_intents
+         WHERE agent_id = $1 AND created_at > $2::timestamptz - interval '1 hour') AS requests`,
+    [agentId, now],
+  );
+  return {
+    today: BigInt(usage!.today),
+    thisMonth: BigInt(usage!.month),
+    requestsLastHour: Number(usage!.requests),
+  };
+}
+
+async function lockAgent(tx: Tx, agentId: string): Promise<Row> {
+  const agent = await one(tx, 'SELECT * FROM agents WHERE id = $1 FOR UPDATE', [agentId]);
+  if (!agent) throw new UserError('Agent not found.', 404);
+  return agent;
+}
+
+async function lockIntent(tx: Tx, intentId: string): Promise<Row> {
+  return (await one(tx, 'SELECT * FROM payment_intents WHERE id = $1 FOR UPDATE', [intentId]))!;
+}
+
+function toView(row: Row): PaymentView {
+  return { intentId: row.id, status: row.status, reasons: row.decision_reasons };
+}
+
+function toLedger(row: Row) {
+  return { id: row.id as string, agentId: row.agent_id as string, amount: BigInt(row.amount) };
+}

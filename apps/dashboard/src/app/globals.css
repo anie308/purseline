@@ -1,0 +1,77 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f1f4f9, #0c111c);
+  --card: light-dark(#ffffff, #151c2b);
+  --ink: light-dark(#121a2b, #e6ebf5);
+  --muted: light-dark(#556075, #9ba7bd);
+  --line: light-dark(#d8deea, #2a3447);
+  --accent: light-dark(#1f4bb0, #8db2ff);
+  --on-accent: light-dark(#ffffff, #0a1430);
+  --track: light-dark(#dde4f1, #263148);
+  --wait: light-dark(#8a5200, #f0b55c);
+  --wait-bg: light-dark(#fdf1dc, #33270f);
+  --bad: light-dark(#a52a1f, #f2907f);
+  --bad-bg: light-dark(#fbe9e6, #38201c);
+  --good-bg: light-dark(#e3ebfb, #182848);
+  --side: light-dark(#0b1f42, #080d17);
+  --side-on: light-dark(#1d3767, #1b2740);
+  --side-ink: #b4c3e0;
+  /* The three answers a limit gives. Always shown beside their words. */
+  --goes: light-dark(#3d6fe0, #6c97f5);
+  --asks: #ffc61a;
+  --on-asks: #0b1f42;
+  --never: light-dark(#d9503d, #e26b59);
+}
+
+@theme inline {
+  --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-track: var(--track);
+  --color-wait: var(--wait);
+  --color-wait-bg: var(--wait-bg);
+  --color-bad: var(--bad);
+  --color-bad-bg: var(--bad-bg);
+  --color-good-bg: var(--good-bg);
+  --color-side: var(--side);
+  --color-side-on: var(--side-on);
+  --color-side-ink: var(--side-ink);
+  --color-goes: var(--goes);
+  --color-asks: var(--asks);
+  --color-on-asks: var(--on-asks);
+  --color-never: var(--never);
+}
+
+@layer base {
+  body { @apply bg-page text-ink font-sans antialiased; }
+  h1 { @apply text-3xl font-semibold tracking-tight; }
+  h2 { @apply text-lg font-semibold tracking-tight; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: 0.55; }
+}
+
+@layer components {
+  .card { @apply bg-card border-line rounded-2xl border; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center rounded-lg border px-4 text-sm font-semibold; }
+  .btn-main { @apply bg-accent text-on-accent border-transparent hover:opacity-90; }
+  /* On the yellow approval card, which stays yellow in dark mode. */
+  .btn-navy { @apply bg-on-asks border-transparent text-white hover:opacity-90; }
+  .btn-ink { @apply border-on-asks/45 text-on-asks hover:bg-on-asks/10; }
+  .btn-plain { @apply border-line bg-card text-ink hover:bg-page; }
+  .btn-bad { @apply border-line bg-card text-bad hover:bg-bad-bg; }
+  .field { @apply border-line bg-card min-h-11 w-full rounded-lg border px-3 text-base sm:text-sm; }
+  .data { @apply w-full text-left text-sm; }
+  .data th { @apply text-muted border-line border-b px-5 py-3 text-xs font-medium whitespace-nowrap; }
+  .data td { @apply border-line border-b px-5 py-3.5 align-top; }
+  .data tbody tr:hover { @apply bg-page/60; }
+  .data tr:last-child td { @apply border-b-0; }
+  .data .num { @apply text-right tabular-nums whitespace-nowrap; }
+}

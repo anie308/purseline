@@ -1,0 +1,8 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: agent_wallet
+      POSTGRES_PASSWORD: agent_wallet
+      POSTGRES_DB: agent_wallet
+    ports: ["127.0.0.1:5432:5432"]

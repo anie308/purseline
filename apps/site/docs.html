@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs · AskOga (unofficial)</title>
+<meta name="description" content="How to run AskOga, connect an agent, set limits and approve payments.">
+<link rel="preload" href="fonts/hanken-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header>
+  <a class="name" href="index.html"><img src="img/logo.svg" width="40" height="40" alt=""> AskOga</a>
+  <nav aria-label="Main">
+    <a href="index.html#try">Try it</a>
+    <a href="index.html#safety">Safety</a>
+    <a class="keep" href="docs.html" aria-current="page">Docs</a>
+  </nav>
+  <a class="btn small" href="index.html#start">Get started</a>
+</header>
+
+<main id="main">
+<div class="doc">
+  <div class="text intro">
+    <h1>Docs</h1>
+    <p class="lead">AskOga sits between an AI agent and Kora's payout API. The agent asks to pay. AskOga pays, asks you, or says no, based on limits you set.</p>
+    <p class="box">AskOga only works with Kora's sandbox. It refuses any key that does not start with <code>sk_test_</code>, so it cannot move real money.</p>
+  </div>
+
+  <nav class="toc" aria-label="On this page">
+    <a href="#quick-start">Quick start</a>
+    <a href="#connect">Connect an agent</a>
+    <a href="#tools">The five tools</a>
+    <a href="#limits">Limits</a>
+    <a href="#payees">Payees</a>
+    <a href="#approvals">Approvals</a>
+    <a href="#statuses">Payment statuses</a>
+    <a href="#refusals">Why a payment is denied</a>
+    <a href="#sandbox">Kora's sandbox</a>
+    <a href="#settings">Settings</a>
+    <a href="#api">HTTP API</a>
+    <a href="#fixes">When something goes wrong</a>
+  </nav>
+
+  <div class="text">
+    <h2 id="quick-start">Quick start</h2>
+    <p>You need Node 22 or newer, pnpm and Docker. AskOga starts with a pretend Kora, so you don't need an account. Run these in the project folder.</p>
+    <h3>1. Install it</h3>
+    <pre tabindex="0"><code>pnpm install</code></pre>
+    <p>Then copy <code>.env.example</code> to <code>.env</code>.</p>
+    <h3>2. Start the database</h3>
+    <pre tabindex="0"><code>docker compose -f infra/docker-compose.yml up -d</code></pre>
+    <h3>3. Create a made-up business</h3>
+    <pre tabindex="0"><code>pnpm seed</code></pre>
+    <p>This adds one agent with limits and two payees. It prints two tokens, once:</p>
+    <ul>
+      <li><b>Owner token</b>, starting with <code>awo_</code>. It signs you in to the dashboard. Keep it to yourself.</li>
+      <li><b>Agent token</b>, starting with <code>awt_</code>. It lets the agent ask for payments.</li>
+    </ul>
+    <h3>4. Start AskOga</h3>
+    <p>Run each of these in its own terminal.</p>
+    <pre tabindex="0"><code>pnpm start</code></pre>
+    <pre tabindex="0"><code>pnpm dashboard</code></pre>
+    <p>Open <code>http://localhost:3000</code> and sign in with the owner token.</p>
+
+    <h2 id="connect">Connect an agent</h2>
+    <p>AskOga comes with an MCP server, which works with Claude and any other client that can start local MCP servers. Add this to the client's configuration, with your own folder and agent token.</p>
+    <pre tabindex="0" aria-label="MCP client configuration"><code>{
+  "mcpServers": {
+    "agent-wallet": {
+      "command": "pnpm",
+      "args": ["--silent", "--dir", "/path/to/agent-wallet/apps/mcp-server", "start"],
+      "env": { "AGENT_WALLET_TOKEN": "awt_..." }
+    }
+  }
+}</code></pre>
+    <p><code>pnpm start</code> must be running first. The MCP server checks the token when it starts, and stops if the token is wrong.</p>
+
+    <h2 id="tools">The five tools</h2>
+    <table>
+      <thead><tr><th scope="col">Tool</th><th scope="col">What the agent sends</th><th scope="col">What it gets</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>get_spending_limits</code></th><td>Nothing</td><td>Its limits, the budget left, and the payees it can pay</td></tr>
+        <tr><th scope="row"><code>pay_supplier</code></th><td><code>payee_id</code>, <code>amount</code>, <code>purpose</code>, <code>idempotency_key</code></td><td>The outcome, with the reason if it was held or denied</td></tr>
+        <tr><th scope="row"><code>get_payment_status</code></th><td><code>payment_id</code></td><td>What happened to that payment</td></tr>
+        <tr><th scope="row"><code>verify_payee</code></th><td><code>bank_code</code>, <code>account_number</code></td><td>The name on the account. This does not let the agent pay it</td></tr>
+        <tr><th scope="row"><code>check_balance</code></th><td><code>currency</code>, or nothing for NGN</td><td>The available Kora balance</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><b>Amounts are in naira, not kobo.</b> Send <code>"320000.00"</code> for ₦320,000, with no commas.</li>
+      <li><b>The idempotency key stops double payments.</b> If the agent sends the same payment again with the same key, it gets the first payment back. Using the key for a different payment is an error.</li>
+    </ul>
+
+    <h2 id="limits">Limits</h2>
+    <p>Set these for each agent on its page in the dashboard. An agent with no limits cannot pay anyone.</p>
+    <table>
+      <thead><tr><th scope="col">Limit</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><b>Ask me above</b></td><td>Bigger payments wait for you</td></tr>
+        <tr><td><b>Never pay more than</b></td><td>Bigger payments are denied. Your approval cannot change that</td></tr>
+        <tr><td><b>Daily budget</b></td><td>The most it can spend in a day. Resets at midnight, Lagos time</td></tr>
+        <tr><td><b>Monthly budget</b></td><td>The most it can spend in a month. Resets on the 1st</td></tr>
+        <tr><td><b>Payment requests per hour</b></td><td>How often it can ask. Denied requests count too</td></tr>
+      </tbody>
+    </table>
+    <p>Money counts against a budget as soon as it is set aside for a payment, and comes back if the payment fails. Kora's fees are not counted.</p>
+    <p>You can also <b>pause</b> an agent and resume it later, or <b>revoke</b> it for good.</p>
+
+    <h2 id="payees">Payees</h2>
+    <p>An agent can only pay accounts that you add and allow. It cannot add its own.</p>
+    <ol>
+      <li>On the Payees page, enter a name, bank code and account number.</li>
+      <li>AskOga asks Kora who owns the account and shows you the name.</li>
+      <li>If the name is right, press <b>Allow</b>.</li>
+    </ol>
+
+    <h2 id="approvals">Approvals</h2>
+    <p>A payment above your "Ask me above" limit waits on the Overview page. You have 15 minutes to approve or deny it. If you do nothing, it is not paid.</p>
+    <p>When you approve, AskOga checks the other rules again. If the budget ran out while the payment waited, it is still denied.</p>
+    <p>With <code>APPROVAL_LINKS=console</code>, AskOga also prints a link in the terminal that opens the approval without signing in. <b>Anyone with that link can approve the payment</b>, so use it on your own machine only. Each link works once.</p>
+
+    <h2 id="statuses">Payment statuses</h2>
+    <table>
+      <thead><tr><th scope="col">You see</th><th scope="col">The agent sees</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>Waiting for you</td><td><code>pending_approval</code></td><td>Nothing has been sent</td></tr>
+        <tr><td>Sending, Sent to Kora</td><td><code>processing</code></td><td>Kora has not confirmed it yet</td></tr>
+        <tr><td>Paid</td><td><code>completed</code></td><td>Kora confirmed it</td></tr>
+        <tr><td>Denied</td><td><code>denied</code></td><td>A rule, or you, said no</td></tr>
+        <tr><td>Failed</td><td><code>failed</code></td><td>Kora could not pay it, and the budget was given back</td></tr>
+      </tbody>
+    </table>
+    <p>If Kora does not answer, AskOga keeps the payment as "Sent to Kora" and keeps checking. It does not guess, and it does not send the payment twice.</p>
+
+    <h2 id="refusals">Why a payment is denied</h2>
+    <p>The agent and the dashboard both show the reason. If several rules say no, you see all of them.</p>
+    <table>
+      <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>PAYEE_UNKNOWN</code></th><td>You never added this account</td></tr>
+        <tr><th scope="row"><code>PAYEE_NOT_ALLOWLISTED</code></th><td>You added the payee but have not allowed payments to it</td></tr>
+        <tr><th scope="row"><code>PAYEE_NOT_VERIFIED</code></th><td>Kora has not confirmed the account name</td></tr>
+        <tr><th scope="row"><code>OVER_PER_PAYMENT_CAP</code></th><td>It is more than the most you allow for one payment</td></tr>
+        <tr><th scope="row"><code>OVER_DAILY_BUDGET</code></th><td>It does not fit in today's budget</td></tr>
+        <tr><th scope="row"><code>OVER_MONTHLY_BUDGET</code></th><td>It does not fit in this month's budget</td></tr>
+        <tr><th scope="row"><code>TOO_MANY_REQUESTS</code></th><td>The agent has asked too often in the last hour</td></tr>
+        <tr><th scope="row"><code>AGENT_NOT_ACTIVE</code></th><td>The agent is paused or revoked</td></tr>
+        <tr><th scope="row"><code>NO_POLICY</code></th><td>You have not set limits for this agent</td></tr>
+        <tr><th scope="row"><code>CURRENCY_NOT_ALLOWED</code></th><td>The agent can only pay in the currency of its limits</td></tr>
+        <tr><th scope="row"><code>INVALID_AMOUNT</code></th><td>The amount is zero or less</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="sandbox">Use Kora's sandbox</h2>
+    <p>Put these in <code>.env</code>, with the test secret key from your Kora dashboard:</p>
+    <pre tabindex="0" aria-label="sandbox settings"><code>KORA_MODE=sandbox
+KORA_SECRET_KEY=sk_test_...</code></pre>
+    <p>Then check that everything works. This sends one ₦1,000 test payout.</p>
+    <pre tabindex="0"><code>pnpm sandbox-check</code></pre>
+    <p>Kora lists <a href="https://developers.korapay.com/docs/testing-your-integration">test bank accounts</a> that always succeed or always fail. You don't need to set up a webhook: AskOga asks Kora about unfinished payments every 30 seconds.</p>
+
+    <h2 id="settings">Settings</h2>
+    <p>All of these go in <code>.env</code>. Never commit that file.</p>
+    <table>
+      <thead><tr><th scope="col">Name</th><th scope="col">What it is for</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>DATABASE_URL</code></th><td>Your Postgres database. Required</td></tr>
+        <tr><th scope="row"><code>KORA_MODE</code></th><td><code>mock</code> for the pretend Kora, or <code>sandbox</code></td></tr>
+        <tr><th scope="row"><code>KORA_SECRET_KEY</code></th><td>Your Kora test key. Only used in sandbox mode</td></tr>
+        <tr><th scope="row"><code>APPROVAL_LINKS</code></th><td><code>console</code> prints approval links in the terminal. <code>off</code> does not</td></tr>
+        <tr><th scope="row"><code>RECONCILE_SECONDS</code></th><td>How often to check unfinished payments. 30 unless you change it</td></tr>
+        <tr><th scope="row"><code>PORT</code></th><td>The API's port. 4000 unless you change it</td></tr>
+        <tr><th scope="row"><code>PUBLIC_URL</code></th><td>The address used in approval links</td></tr>
+        <tr><th scope="row"><code>AGENT_WALLET_TOKEN</code></th><td>The agent token, for the demo agent</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="api">HTTP API</h2>
+    <p>The MCP server and the dashboard both use this API, and you can too. Send a token as <code>Authorization: Bearer ...</code>. Amounts are strings in naira.</p>
+    <h3>With an agent token</h3>
+    <table>
+      <tbody>
+        <tr><th scope="row"><code>GET /agent/limits</code></th><td>Limits, budget left and payees</td></tr>
+        <tr><th scope="row"><code>GET /agent/balance?currency=NGN</code></th><td>Available Kora balance</td></tr>
+        <tr><th scope="row"><code>POST /agent/verify-payee</code></th><td>Look up an account name</td></tr>
+        <tr><th scope="row"><code>POST /agent/payments</code></th><td>Ask for a payment</td></tr>
+        <tr><th scope="row"><code>GET /agent/payments/:id</code></th><td>Check a payment</td></tr>
+      </tbody>
+    </table>
+    <h3>With the owner token</h3>
+    <table>
+      <tbody>
+        <tr><th scope="row"><code>GET /agents</code></th><td>List agents. <code>POST</code> creates one</td></tr>
+        <tr><th scope="row"><code>PATCH /agents/:id</code></th><td>Pause or resume an agent</td></tr>
+        <tr><th scope="row"><code>POST /agents/:id/revoke</code></th><td>Revoke an agent for good</td></tr>
+        <tr><th scope="row"><code>PUT /agents/:id/policy</code></th><td>Set limits</td></tr>
+        <tr><th scope="row"><code>GET /payees</code></th><td>List payees. <code>POST</code> adds one</td></tr>
+        <tr><th scope="row"><code>PATCH /payees/:id</code></th><td>Allow or stop payments to a payee</td></tr>
+        <tr><th scope="row"><code>GET /intents</code></th><td>List payments. Filter with <code>status</code> or <code>agent_id</code></td></tr>
+        <tr><th scope="row"><code>GET /approvals</code></th><td>Payments waiting for you</td></tr>
+        <tr><th scope="row"><code>POST /approvals/:id/decision</code></th><td>Approve or deny</td></tr>
+        <tr><th scope="row"><code>GET /ledger</code></th><td>Every movement of budget</td></tr>
+        <tr><th scope="row"><code>GET /audit</code></th><td>Everything that happened</td></tr>
+        <tr><th scope="row"><code>GET /audit/integrity</code></th><td>Check the log for changed or missing entries</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="fixes">When something goes wrong</h2>
+    <dl>
+      <dt>"This token was not recognised" when you sign in</dt>
+      <dd>Use the owner token, which starts with <code>awo_</code>. If you lost it, it cannot be recovered. Run <code>pnpm seed</code> again to create a new business.</dd>
+      <dt>The dashboard says AskOga is not answering</dt>
+      <dd>Check that <code>pnpm start</code> is still running in its own terminal.</dd>
+      <dt>The API says "Check your .env file"</dt>
+      <dd>A setting is missing or wrong. The message names it.</dd>
+      <dt>The agent cannot find its tools</dt>
+      <dd>Start <code>pnpm start</code> first, then restart your MCP client. Check the folder and the agent token in its configuration.</dd>
+      <dt>A payment stays on "Sent to Kora"</dt>
+      <dd>Kora has not confirmed it. AskOga keeps checking, so do not pay it again some other way.</dd>
+    </dl>
+    <p class="box">Still stuck? See the <a href="contact.html">contact page</a>.</p>
+  </div>
+</div>
+</main>
+
+<footer>
+  <div>
+    <a class="name" href="index.html"><img src="img/icon.svg" width="44" height="44" alt=""> AskOga</a>
+    <p><b>AskOga</b> is an independent project built on Kora's public API docs, under the MIT licence. It is not affiliated with or endorsed by Kora. Business names are made up.</p>
+  </div>
+  <nav aria-label="Footer">
+    <a href="docs.html">Docs</a>
+    <a href="terms.html">Terms</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="contact.html">Contact</a>
+  </nav>
+</footer>
+<script type="module" src="copy.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "agent-wallet",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "pnpm --filter @agent-wallet/api start",
+    "dashboard": "pnpm --filter @agent-wallet/dashboard dev",
+    "site": "pnpm --filter @agent-wallet/site dev",
+    "demo": "pnpm --filter @agent-wallet/demo-agent start",
+    "seed": "pnpm --filter @agent-wallet/api seed",
+    "sandbox-check": "pnpm --filter @agent-wallet/api sandbox-check",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "tsx": "^4.23.0",
+    "turbo": "^2.11.14",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

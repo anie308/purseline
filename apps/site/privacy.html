@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · AskOga (unofficial)</title>
+<meta name="description" content="What this website and the AskOga software do with data.">
+<link rel="preload" href="fonts/hanken-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header>
+  <a class="name" href="index.html"><img src="img/logo.svg" width="40" height="40" alt=""> AskOga</a>
+  <nav aria-label="Main">
+    <a href="index.html#try">Try it</a>
+    <a href="index.html#safety">Safety</a>
+    <a class="keep" href="docs.html">Docs</a>
+  </nav>
+  <a class="btn small" href="index.html#start">Get started</a>
+</header>
+
+<main id="main">
+<div class="doc single"><div class="text">
+  <h1>Privacy</h1>
+  <p class="lead">This website does not track you. The software runs on your own computer, and we never receive what you put in it.</p>
+  <p class="date">Last updated 15 December 2026</p>
+
+  <h2>This website</h2>
+  <ul>
+    <li>It has no cookies, analytics, adverts, accounts or forms.</li>
+    <li>Fonts and images come from this site, not from other companies.</li>
+    <li>The copy buttons put text on your clipboard. They never read it.</li>
+    <li>The company that hosts this site may keep normal server logs, such as IP addresses and the pages requested.</li>
+  </ul>
+
+  <h2>What the software stores</h2>
+  <p>AskOga keeps its records in the database you set up. They include:</p>
+  <ul>
+    <li>your business name and email address</li>
+    <li>payees' names, bank codes, account numbers and account names</li>
+    <li>agents, limits, payments, what each payment was for, and your decisions</li>
+    <li>the payment notices Kora sends back, and a log of everything that happened</li>
+  </ul>
+  <p>Owner, agent and approval tokens are stored as hashes, so the tokens themselves cannot be read from the database. Your Kora key stays in your <code>.env</code> file.</p>
+  <p>The dashboard uses one cookie, to keep you signed in for up to 12 hours.</p>
+
+  <h2>Where the software sends data</h2>
+  <table>
+    <thead><tr><th scope="col">To</th><th scope="col">What</th><th scope="col">When</th></tr></thead>
+    <tbody>
+      <tr><td><b>Kora</b></td><td>Payee name and bank details, amount, purpose, a payment reference and your email address</td><td>In sandbox mode, when you add a payee, an agent looks up an account or a payment is sent. Never in pretend mode</td></tr>
+      <tr><td><b>Your AI provider</b></td><td>What the agent asks AskOga and what it answers, such as limits, payee names and payment results</td><td>When an AI agent you connected uses AskOga. The demo agent uses Claude, from Anthropic</td></tr>
+      <tr><td><b>Vercel</b></td><td>Anonymous usage data from Next.js and Turborepo, the tools AskOga is built with</td><td>When you run the dashboard or the tests, unless you turn it off</td></tr>
+    </tbody>
+  </table>
+  <p>To turn off that usage data, set <code>NEXT_TELEMETRY_DISABLED=1</code> and <code>TURBO_TELEMETRY_DISABLED=1</code> on your computer. Each company handles what it receives under its own privacy policy.</p>
+
+  <h2>Deleting your data</h2>
+  <p>Your records stay until you delete them. The log and ledger are built so that single entries cannot be changed or removed. To erase everything, delete the database.</p>
+
+  <h2>Other people's details</h2>
+  <p>If you enter someone else's name or bank details, you decide how they are used, and you are responsible for following the privacy laws that apply to you. For testing, use made-up names and Kora's test accounts.</p>
+
+  <h2>If you contact us</h2>
+  <p>We only use your message and address to reply to you and deal with what you raised. Please don't send keys, tokens or bank details.</p>
+
+  <h2>Changes</h2>
+  <p>We may update this page. The date at the top shows when it last changed.</p>
+</div></div>
+</main>
+
+<footer>
+  <div>
+    <a class="name" href="index.html"><img src="img/icon.svg" width="44" height="44" alt=""> AskOga</a>
+    <p><b>AskOga</b> is an independent project built on Kora's public API docs, under the MIT licence. It is not affiliated with or endorsed by Kora. Business names are made up.</p>
+  </div>
+  <nav aria-label="Footer">
+    <a href="docs.html">Docs</a>
+    <a href="terms.html">Terms</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="contact.html">Contact</a>
+  </nav>
+</footer>
+</body>
+</html>

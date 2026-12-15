@@ -1,0 +1,13 @@
+{
+  "name": "@agent-wallet/mcp-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/server.ts" },
+  "scripts": { "start": "tsx src/main.ts", "test": "vitest run", "typecheck": "tsc -p ." },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": { "@agent-wallet/api": "workspace:*", "@agent-wallet/kora-client": "workspace:*" }
+}

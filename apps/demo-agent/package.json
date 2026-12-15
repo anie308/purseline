@@ -1,0 +1,20 @@
+{
+  "name": "@agent-wallet/demo-agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "@agent-wallet/api": "workspace:*",
+    "@agent-wallet/kora-client": "workspace:*"
+  }
+}
