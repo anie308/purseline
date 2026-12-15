@@ -25,7 +25,8 @@ describe('settings', () => {
     expect(ids({ ...test, ...paystack })).toEqual(['kora', 'paystack']);
     expect(ids({ KORA_MODE: 'off', ...paystack })).toEqual(['paystack']);
     const flutterwave = { FLUTTERWAVE_MODE: 'sandbox', FLUTTERWAVE_SECRET_KEY: 'FLWSECK_TEST-x' };
-    expect(ids({ ...test, ...paystack, ...flutterwave })).toEqual(['kora', 'paystack', 'flutterwave']);
+    const nomba = { NOMBA_MODE: 'sandbox', NOMBA_ACCOUNT_ID: 'a', NOMBA_CLIENT_ID: 'b', NOMBA_CLIENT_SECRET: 'c' };
+    expect(ids({ ...test, ...nomba, ...paystack, ...flutterwave })).toEqual(['kora', 'paystack', 'flutterwave', 'nomba']);
   });
 
   it.each([
@@ -38,6 +39,8 @@ describe('settings', () => {
     ['a live Paystack key', { ...test, PAYSTACK_MODE: 'sandbox', PAYSTACK_SECRET_KEY: 'sk_live_x' }, false, 'sk_test_'],
     ['Flutterwave in live mode', { ...live, FLUTTERWAVE_MODE: 'mock' }, true, 'only works in test mode'],
     ['a live Flutterwave key', { ...test, FLUTTERWAVE_MODE: 'sandbox', FLUTTERWAVE_SECRET_KEY: 'FLWSECK-x' }, false, 'FLWSECK_TEST-'],
+    ['Nomba in live mode', { ...live, NOMBA_MODE: 'mock' }, true, 'only works in test mode'],
+    ['Nomba without its keys', { ...test, NOMBA_MODE: 'sandbox' }, false, 'Nomba needs'],
     ['no provider at all', { DATABASE_URL, KORA_MODE: 'off' }, false, 'all off'],
     ['printed approval links in live mode', { ...live, APPROVAL_LINKS: 'console' }, true, 'not allowed in live mode'],
   ])('refuse %s', (_name, env, isLive, message) => {

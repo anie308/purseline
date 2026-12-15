@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import './belt';
 import './hero';
 import './payment-demo';
 import { FoolTheAgent, type Exchange } from './fool-the-agent';

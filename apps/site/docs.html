@@ -31,7 +31,7 @@
     <a href="index.html#safety">Safety</a>
     <a class="keep" href="docs.html" aria-current="page">Docs</a>
   </nav>
-  <a class="btn small" href="index.html#start">Get started</a>
+  <a class="btn small" href="#quick-start">Get started</a>
 </header>
 
 <main id="main">
@@ -197,7 +197,7 @@ cd askoga</code></pre>
     </table>
 
     <h2 id="sandbox">Connect your fintech</h2>
-    <p>Get a test secret key from your fintech's dashboard and put it in <code>.env</code>. You can connect three for now. The second and third have not been tried against their real test modes yet. Use as many as you like, and set the others to <code>off</code>:</p>
+    <p>Get your test keys from your fintech's dashboard and put them in <code>.env</code>. You can connect four for now. Only the first has been tried against its real test mode. Use as many as you like, and set the others to <code>off</code>:</p>
     <pre tabindex="0" aria-label="sandbox settings"><code>KORA_MODE=sandbox
 KORA_SECRET_KEY=sk_test_...
 
@@ -205,12 +205,18 @@ PAYSTACK_MODE=sandbox
 PAYSTACK_SECRET_KEY=sk_test_...
 
 FLUTTERWAVE_MODE=sandbox
-FLUTTERWAVE_SECRET_KEY=FLWSECK_TEST-...</code></pre>
+FLUTTERWAVE_SECRET_KEY=FLWSECK_TEST-...
+
+NOMBA_MODE=sandbox
+NOMBA_ACCOUNT_ID=...
+NOMBA_CLIENT_ID=...
+NOMBA_CLIENT_SECRET=...</code></pre>
     <p>Then check that it works. Each of these sends one ₦1,000 test payout.</p>
     <pre tabindex="0"><code>pnpm sandbox-check kora</code></pre>
     <pre tabindex="0"><code>pnpm sandbox-check paystack</code></pre>
     <pre tabindex="0"><code>pnpm sandbox-check flutterwave</code></pre>
-    <p>The third one needs transfers by API turned on and your server's IP address allowed in its dashboard. It takes whole naira only, and a test payment takes about a minute.</p>
+    <pre tabindex="0"><code>pnpm sandbox-check nomba</code></pre>
+    <p>The third one needs transfers by API turned on and your server's IP address allowed in its dashboard. It takes whole naira only, and a test payment takes about a minute. The fourth makes live and sandbox keys together, so make sure you copy the sandbox ones.</p>
     <p>Your fintech's docs list the test bank accounts to use. You don't need to set up a webhook to see payments finish: AskOga asks about unfinished ones every 30 seconds. To hear about money that comes back later, you do need one. The address is <code>/webhooks/</code> and the name in the setting, such as <code>/webhooks/paystack</code>. Not every fintech reports it.</p>
 
     <h2 id="live">Live mode</h2>
@@ -263,6 +269,9 @@ FLUTTERWAVE_SECRET_KEY=FLWSECK_TEST-...</code></pre>
         <tr><th scope="row"><code>FLUTTERWAVE_MODE</code></th><td><code>off</code> unless you change it to <code>mock</code> or <code>sandbox</code>. Test only for now</td></tr>
         <tr><th scope="row"><code>FLUTTERWAVE_SECRET_KEY</code></th><td>Your test key. Only used in sandbox mode</td></tr>
         <tr><th scope="row"><code>FLUTTERWAVE_WEBHOOK_HASH</code></th><td>The secret hash from its webhook settings, if you use webhooks</td></tr>
+        <tr><th scope="row"><code>NOMBA_MODE</code></th><td><code>off</code> unless you change it to <code>mock</code> or <code>sandbox</code>. Test only for now</td></tr>
+        <tr><th scope="row"><code>NOMBA_ACCOUNT_ID</code>, <code>NOMBA_CLIENT_ID</code>, <code>NOMBA_CLIENT_SECRET</code></th><td>Your sandbox keys. Only used in sandbox mode</td></tr>
+        <tr><th scope="row"><code>NOMBA_WEBHOOK_KEY</code></th><td>The signature key from its webhook settings, if you use webhooks</td></tr>
         <tr><th scope="row"><code>APPROVAL_LINKS</code></th><td><code>console</code> prints approval links in the terminal. <code>off</code> does not. Live mode refuses <code>console</code></td></tr>
         <tr><th scope="row"><code>RECONCILE_SECONDS</code></th><td>How often to check unfinished payments. 30 unless you change it</td></tr>
         <tr><th scope="row"><code>PORT</code></th><td>The API's port. 4000 unless you change it</td></tr>

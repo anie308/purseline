@@ -48,8 +48,8 @@ export interface PaymentProvider {
   /** The request header that carries the webhook signature, in lower case. */
   readonly signatureHeader: string;
   /**
-   * False when a webhook only carries a shared secret, so its body could have been changed. It is then only a reason to look
-   * the payout up, and nothing in it is believed.
+   * False when the signature does not cover the reference, status and amount, so they could have been changed. A webhook is
+   * then only a reason to look the payout up, and nothing in it is believed.
    */
   readonly signsWebhooks: boolean;
   payout(request: PayoutRequest): Promise<PayoutResult>;
@@ -57,7 +57,8 @@ export interface PaymentProvider {
   /** The account holder's name, or null if the account cannot be resolved. */
   resolveAccount(bankCode: string, accountNumber: string, currency: string): Promise<string | null>;
   availableBalance(currency: string): Promise<bigint>;
-  verifyWebhook(rawBody: string, signature: string | undefined): boolean;
+  /** `header` reads any other header the signature depends on, such as a timestamp. */
+  verifyWebhook(rawBody: string, signature: string | undefined, header?: (name: string) => string | undefined): boolean;
   /** null for events that are not about payouts. Call only after verifyWebhook. */
   parseWebhook(rawBody: string): PayoutEvent | null;
 }

@@ -18,6 +18,7 @@
   "dependencies": {
     "@agent-wallet/flutterwave-client": "workspace:*",
     "@agent-wallet/kora-client": "workspace:*",
+    "@agent-wallet/nomba-client": "workspace:*",
     "@agent-wallet/paystack-client": "workspace:*",
     "@agent-wallet/policy-engine": "workspace:*",
     "@agent-wallet/provider": "workspace:*",

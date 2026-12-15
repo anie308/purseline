@@ -35,7 +35,7 @@
     <a href="#safety">Safety</a>
     <a class="keep" href="docs.html">Docs</a>
   </nav>
-  <a class="btn small" href="#start">Get started</a>
+  <a class="btn small" href="docs.html#quick-start">Get started</a>
 </header>
 
 <main id="main">
@@ -44,7 +44,7 @@
       <h1>Give your agent a wallet, not <span class="mark">your secret key</span></h1>
       <p>AskOga is an MCP server between your AI agent and African fintech. Small payments go through, big ones wait for the owner's approval, and every request is logged.</p>
       <div class="actions">
-        <a class="btn" href="#start">Run it locally</a>
+        <a class="btn" href="docs.html#quick-start">Run it locally</a>
         <a class="btn ghost" href="#try">Try a payment</a>
       </div>
       <p class="notice">Free and open source. It starts in test mode, where no real money moves.</p>
@@ -64,6 +64,37 @@
       </div>
     </div>
   </div>
+
+  <section id="fintechs" aria-labelledby="fintechs-title">
+    <div class="line">
+      <h2 id="fintechs-title">Bring your own fintech</h2>
+      <p>Four connect today, three of them in test mode only. The grey ones are coming soon.</p>
+    </div>
+    <div class="belt">
+      <ul>
+        <li><span><img src="img/fintech/kora.svg" width="82" height="34" alt="Kora"></span></li>
+        <li><span><img src="img/fintech/paystack.svg" width="35" height="34" alt=""><b>paystack</b></span></li>
+        <li><span><img src="img/fintech/flutterwave.svg" width="143" height="34" alt="Flutterwave"></span></li>
+        <li><span><img src="img/fintech/nomba.webp" width="148" height="34" alt="Nomba"></span></li>
+        <li class="later"><span><b>Monnify</b></span><small>Coming soon</small></li>
+        <li class="later"><span><img src="img/fintech/squad.svg" width="96" height="34" alt="Squad"></span><small>Coming soon</small></li>
+        <li class="later"><span><b>M-Pesa</b></span><small>Coming soon</small></li>
+        <li class="later"><span><img src="img/fintech/mtn-momo.svg" width="34" height="34" alt=""><b>MTN MoMo</b></span><small>Coming soon</small></li>
+        <li class="later"><span><b>Fincra</b></span><small>Coming soon</small></li>
+        <li class="later"><span><img src="img/fintech/pawapay.svg" width="159" height="34" alt="pawaPay"></span><small>Coming soon</small></li>
+        <li class="later"><span><img src="img/fintech/opay.svg" width="72" height="34" alt="OPay"></span><small>Coming soon</small></li>
+        <li class="later"><span><img src="img/fintech/interswitch.svg" width="132" height="34" alt="Interswitch"></span><small>Coming soon</small></li>
+        <li class="later"><span><b>Cellulant</b></span><small>Coming soon</small></li>
+        <li class="later"><span><img src="img/fintech/hubtel.svg" width="148" height="34" alt="Hubtel"></span><small>Coming soon</small></li>
+        <li class="later"><span><img src="img/fintech/paga.webp" width="121" height="34" alt="Paga"></span><small>Coming soon</small></li>
+        <li class="later"><span><img src="img/fintech/stitch.svg" width="181" height="34" alt="Stitch"></span><small>Coming soon</small></li>
+        <li class="later"><span><b>Anchor</b></span><small>Coming soon</small></li>
+        <li class="later"><span><img src="img/fintech/onafriq.webp" width="118" height="34" alt="Onafriq"></span><small>Coming soon</small></li>
+        <li class="later"><span><b>Yellow Card</b></span><small>Coming soon</small></li>
+      </ul>
+    </div>
+    <p class="fine">AskOga is independent. These companies did not make it and do not endorse it, and their logos belong to them.</p>
+  </section>
 
   <section id="try">
     <div class="panel">
@@ -99,7 +130,7 @@
           <li>Get a plain reason back for every denial</li>
           <li>Test it all with pretend money</li>
         </ul>
-        <a href="#start">Run it locally</a>
+        <a href="docs.html">Read the docs</a>
       </div>
       <div class="owner">
         <h3>You own the business</h3>
@@ -112,7 +143,18 @@
         <a href="#try">Try a payment</a>
       </div>
     </div>
-    <p class="not-yet">Need to move real money? <a href="docs.html#live">Live mode</a> is there, kept apart from test, but nobody has proved it with a real payout yet. Start in test.</p>
+  </section>
+
+  <section id="dashboard">
+    <div class="head">
+      <h2>You see what it's asking for, and you decide</h2>
+      <p>The dashboard puts the payments waiting for you first. Below them are what your agents can still spend today and what they have already paid.</p>
+    </div>
+    <div class="screens">
+      <img class="wide" src="img/dashboard.webp" width="1770" height="1043" loading="lazy" alt="The AskOga dashboard. An agent is asking to pay Example Furniture ₦850,000, with Approve and Deny buttons and 15 minutes left. Below, agents can still spend ₦4,420,500 today.">
+      <img class="phone" src="img/dashboard-phone.webp" width="780" height="1520" loading="lazy" alt="The same request on a phone, with Approve and Deny buttons.">
+    </div>
+    <p class="fine">A real screen from AskOga in test mode. The business and payments are made up.</p>
   </section>
 
   <section id="safety" class="fool">
@@ -141,52 +183,26 @@
     <div id="stage" class="stage"><img src="img/logo.svg" width="300" height="300" alt=""></div>
   </section>
 
-  <section id="developers" class="dev">
+  <section id="questions" class="ask">
+    <h2>Fair questions</h2>
     <div>
-      <h2>Eight tools over MCP</h2>
-      <p>Connect Claude, or any client that runs local MCP servers. <a href="docs.html">Read the docs</a>.</p>
-      <table>
-        <tbody>
-          <tr><th scope="row"><code>pay_supplier</code></th><td>Ask for a payment</td></tr>
-          <tr><th scope="row"><code>get_payment_status</code></th><td>See what happened to it</td></tr>
-          <tr><th scope="row"><code>get_spending_limits</code></th><td>See limits, budget left and payees</td></tr>
-          <tr><th scope="row"><code>verify_payee</code></th><td>Look up the name on an account</td></tr>
-          <tr><th scope="row"><code>request_payee</code></th><td>Suggest someone new to pay</td></tr>
-          <tr><th scope="row"><code>list_payments</code></th><td>See what it already paid</td></tr>
-          <tr><th scope="row"><code>cancel_payment</code></th><td>Take back a request that is waiting</td></tr>
-          <tr><th scope="row"><code>check_balance</code></th><td>See the balance</td></tr>
-        </tbody>
-      </table>
+      <details open><summary>Does AskOga hold my money?</summary><p>No. It stays in your own account with your fintech. AskOga runs on your own machine and only sends the payments your rules allow.</p></details>
+      <details><summary>What does it cost?</summary><p>Nothing. It's open source under the MIT licence. Your fintech still charges its own fees.</p></details>
+      <details><summary>Which agents can use it?</summary><p>Claude, or anything else that can run a local MCP server.</p></details>
+      <details><summary>What if my fintech goes quiet halfway?</summary><p>AskOga keeps the money set aside and keeps checking. It doesn't guess, and it doesn't send the payment again.</p></details>
+      <details><summary>Can I use real money yet?</summary><p>There is a <a href="docs.html#live">live mode</a>, kept apart from test, but nobody has proved it with a real payout yet. Start in test.</p></details>
     </div>
-    <pre tabindex="0" aria-label="MCP client configuration"><code>{
-  "mcpServers": {
-    "agent-wallet": {
-      "command": "pnpm",
-      "args": [
-        "--silent", "--dir",
-        "/path/to/askoga/apps/mcp-server",
-        "start"
-      ],
-      "env": { "AGENT_WALLET_TOKEN": "awt_..." }
-    }
-  }
-}</code></pre>
   </section>
 
-  <section id="start" class="start">
-    <div class="head">
-      <h2>Run it on your machine</h2>
-      <p>You need Git, Node 22, pnpm and Docker. It starts with a pretend fintech, so you don't need an account. <a href="docs.html#quick-start">See every step in the docs</a>.</p>
+  <section id="start">
+    <div class="last">
+      <h2>Give an agent a small budget and see what it asks for</h2>
+      <p>It starts with a pretend fintech, so you don't need an account or a key.</p>
+      <div class="actions">
+        <a class="btn" href="docs.html#quick-start">Open the quick start</a>
+        <a class="btn ghost" href="https://github.com/anie308/askoga">See the code</a>
+      </div>
     </div>
-    <ol>
-      <li><div><b>Get the code</b><span>Download it from <a href="https://github.com/anie308/askoga">GitHub</a> and go into its folder.</span></div><pre tabindex="0"><code>git clone https://github.com/anie308/askoga.git
-cd askoga</code></pre></li>
-      <li><div><b>Install it</b><span>The second command creates your settings file.</span></div><pre tabindex="0"><code>pnpm install
-cp .env.example .env</code></pre></li>
-      <li><div><b>Start the database</b><span>Postgres keeps the payments, ledger and log.</span></div><pre tabindex="0"><code>docker compose -f infra/docker-compose.yml up -d</code></pre></li>
-      <li><div><b>Create a made-up business</b><span>This prints your owner token and an agent token.</span></div><pre tabindex="0"><code>pnpm seed</code></pre></li>
-      <li><div><b>Start the API and dashboard</b><span>Use two terminals, then open localhost:3000.</span></div><div class="two"><pre tabindex="0"><code>pnpm start</code></pre><pre tabindex="0"><code>pnpm dashboard</code></pre></div></li>
-    </ol>
   </section>
 </main>
 
@@ -204,7 +220,6 @@ cp .env.example .env</code></pre></li>
   </nav>
 </footer>
 
-<script type="module" src="copy.js"></script>
 <script type="module" src="src/main.tsx"></script>
 </body>
 </html>

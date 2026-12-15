@@ -11,7 +11,7 @@ Let AI agents spend money through African fintech, inside limits a human sets an
 ## Status
 
 Built: the policy engine, payments, approvals, ledger, audit log, webhooks and reconciliation, the HTTP API, the MCP
-server with eight tools, the owner dashboard, a demo agent, and three fintechs you can connect. Two of them work in test mode
+server with eight tools, the owner dashboard, a demo agent, and four fintechs you can connect. Three of them work in test mode
 only, and have been tested against pretend versions, not their real test modes yet.
 
 Not built yet: WhatsApp messages.
@@ -75,13 +75,14 @@ Then connect an agent. For any MCP client that starts local servers:
 
 ## Connect a fintech
 
-Put a test secret key in `.env`. Use as many as you like, and set the others to `off`. The first one that is on is the default.
+Put your test keys in `.env`. Use as many as you like, and set the others to `off`. The first one that is on is the default.
 
 | Settings | Check it, with one NGN 1,000 test payout |
 | --- | --- |
 | `KORA_MODE=sandbox`, `KORA_SECRET_KEY` | `pnpm sandbox-check kora` |
 | `PAYSTACK_MODE=sandbox`, `PAYSTACK_SECRET_KEY` | `pnpm sandbox-check paystack` |
 | `FLUTTERWAVE_MODE=sandbox`, `FLUTTERWAVE_SECRET_KEY` | `pnpm sandbox-check flutterwave` |
+| `NOMBA_MODE=sandbox`, `NOMBA_ACCOUNT_ID`, `NOMBA_CLIENT_ID`, `NOMBA_CLIENT_SECRET` | `pnpm sandbox-check nomba` |
 
 Each payee is paid through the one you choose on the Payees page. All of them share the agent's one budget. AskOga never
 switches by itself, because trying a second one after the first goes quiet could pay someone twice.
@@ -90,6 +91,8 @@ switches by itself, because trying a second one after the first goes quiet could
   about money that comes back after it was paid, set its webhook to `/webhooks/paystack` on your server.
 - **With `FLUTTERWAVE_MODE`,** allow transfers by API and your server's IP address in its dashboard first. It takes whole naira
   only, and a test payment takes about a minute to finish.
+- **With `NOMBA_MODE`,** use the sandbox keys from its dashboard, not the live ones made with them. It allows 5 transfers a minute
+  to the same account. To hear about money that comes back later, set its webhook to `/webhooks/nomba` and fill in `NOMBA_WEBHOOK_KEY`.
 
 ## Live mode
 

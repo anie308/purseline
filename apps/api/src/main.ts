@@ -23,7 +23,11 @@ const payments = new PaymentsService({
 });
 const app = await createApp(new OwnerService(db, config.providers), payments);
 await app.listen(config.PORT, '127.0.0.1');
-console.log(`AskOga API on http://localhost:${config.PORT} (Kora: ${config.KORA_MODE}, Paystack: ${config.PAYSTACK_MODE}, Flutterwave: ${config.FLUTTERWAVE_MODE})`);
+const { KORA_MODE, PAYSTACK_MODE, FLUTTERWAVE_MODE, NOMBA_MODE } = config;
+console.log(
+  `AskOga API on http://localhost:${config.PORT} `
+  + `(Kora: ${KORA_MODE}, Paystack: ${PAYSTACK_MODE}, Flutterwave: ${FLUTTERWAVE_MODE}, Nomba: ${NOMBA_MODE})`,
+);
 if (config.providers.mode === 'live') {
   console.log('LIVE MODE. Approved payments move real money.');
   // Reads the balance and changes nothing. A wrong key shows up now, not on the first payment.

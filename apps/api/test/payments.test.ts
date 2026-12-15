@@ -3,6 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, i
 import type { DataSource } from 'typeorm';
 import { MockKora } from '@agent-wallet/kora-client/mock';
 import { MockFlutterwave } from '@agent-wallet/flutterwave-client/mock';
+import { NombaClient, sign } from '@agent-wallet/nomba-client';
+import { MockNomba } from '@agent-wallet/nomba-client/mock';
 import { MockPaystack } from '@agent-wallet/paystack-client/mock';
 import { Providers } from '@agent-wallet/provider';
 import type { Policy } from '@agent-wallet/policy-engine';
@@ -80,7 +82,7 @@ async function setup(policy: Partial<Policy> = {}, bankCode = '033') {
   };
 }
 const deliver = (provider: string, sent: { rawBody: string; signature: string }) =>
-  payments.handleWebhook(provider, sent.rawBody, (name) => (/^(x-(korapay|paystack)-signature|verif-hash)$/.test(name) ? sent.signature : undefined));
+  payments.handleWebhook(provider, sent.rawBody, (name) => (/^(x-(korapay|paystack)-signature|verif-hash|nomba-signature)$/.test(name) ? sent.signature : undefined));
 const webhook = (intentId: string) => deliver('kora', kora.settle(`aw-${intentId}`));
 const actions = async (agentId: string) =>
   (await sql(db.manager, 'SELECT action FROM audit_events WHERE agent_id = $1 ORDER BY id', [agentId])).map((r) => r.action);
@@ -757,5 +759,37 @@ describe('with a provider that does not sign its webhooks', () => {
     flutterwave.payouts.set(reference, { request: kora.payouts.get(reference)!.request, status: 'processing' });
     expect(await deliver('flutterwave', flutterwave.settle(reference))).toBe('ignored');
     expect(await s.status(intentId)).toBe('processing');
+  });
+});
+
+describe('with a provider that refunds transfers', () => {
+  it('gives the budget back when money returns, even after it was paid', async () => {
+    const nomba = new MockNomba();
+    const providers = new Providers(kora, nomba);
+    owner = new OwnerService(db, providers, () => clock);
+    payments = new PaymentsService({ db, providers, now: () => clock, notifyOwner: async () => {} });
+    const s = await setup();
+    await owner.setPayeeProvider(s.ownerId, s.payeeId, 'nomba');
+    await owner.allowPayee(s.ownerId, s.payeeId);
+    const before = await s.money();
+    const { intentId } = await s.pay(1_000);
+    await deliver('nomba', nomba.settle(`aw-${intentId}`));
+    expect(await s.status(intentId)).toBe('succeeded');
+    await deliver('nomba', nomba.settle(`aw-${intentId}`, 'reversed'));
+    expect(await s.status(intentId)).toBe('reversed');
+    expect(await s.money()).toEqual(before);
+  });
+
+  it('checks a signature that also covers another header', async () => {
+    const providers = new Providers(
+      kora, new NombaClient({ accountId: 'a', clientId: 'b', clientSecret: 'c', webhookKey: 'key' }),
+    );
+    payments = new PaymentsService({ db, providers, now: () => clock, notifyOwner: async () => {} });
+    const body = JSON.stringify({ event_type: 'payment_success', data: {} });
+    const time = '2026-01-01T00:00:00Z';
+    const send = (timestamp: string) => payments.handleWebhook('nomba', body, (name) =>
+      ({ 'nomba-signature': sign(body, time, 'key'), 'nomba-timestamp': timestamp })[name]);
+    expect(await send(time)).toBe('ignored');
+    await expect(send('2026-01-02T00:00:00Z')).rejects.toThrow('Invalid signature');
   });
 });

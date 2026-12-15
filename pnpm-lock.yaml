@@ -35,6 +35,9 @@ importers:
       '@agent-wallet/kora-client':
         specifier: workspace:*
         version: link:../../packages/kora-client
+      '@agent-wallet/nomba-client':
+        specifier: workspace:*
+        version: link:../../packages/nomba-client
       '@agent-wallet/paystack-client':
         specifier: workspace:*
         version: link:../../packages/paystack-client
@@ -186,6 +189,12 @@ importers:
         version: link:../provider
 
   packages/kora-client:
+    dependencies:
+      '@agent-wallet/provider':
+        specifier: workspace:*
+        version: link:../provider
+
+  packages/nomba-client:
     dependencies:
       '@agent-wallet/provider':
         specifier: workspace:*

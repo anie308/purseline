@@ -542,7 +542,9 @@ export class PaymentsService {
   ): Promise<'applied' | 'duplicate' | 'ignored'> {
     const provider = this.providers.find(providerId);
     if (!provider) throw new UserError('Unknown payment provider.', 404);
-    if (!provider.verifyWebhook(rawBody, header(provider.signatureHeader))) throw new UserError('Invalid signature.', 401);
+    if (!provider.verifyWebhook(rawBody, header(provider.signatureHeader), header)) {
+      throw new UserError('Invalid signature.', 401);
+    }
     const event = provider.parseWebhook(rawBody);
     if (!event) return 'ignored';
 

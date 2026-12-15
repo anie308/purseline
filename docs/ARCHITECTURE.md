@@ -6,7 +6,7 @@ The design assumes the agent can be fooled, so every limit is enforced outside i
 | --- | --- |
 | `packages/policy-engine` | Pure function: allow, hold or deny, with reasons |
 | `packages/provider` | What every payment provider must do: pay, check a payment, look up a name, read a balance, sign webhooks |
-| `packages/kora-client`, `packages/paystack-client`, `packages/flutterwave-client` | One provider each, from its public API docs, plus an in-memory mock |
+| `packages/kora-client`, `packages/paystack-client`, `packages/flutterwave-client`, `packages/nomba-client` | One provider each, from its public API docs, plus an in-memory mock |
 | `apps/api` | Payments, approvals, ledger, audit log, HTTP API (NestJS) |
 | `apps/mcp-server` | Eight MCP tools over stdio. Calls the API with the agent's token and never sees a provider's key |
 | `apps/demo-agent` | Claude buying stock for a made-up shop. Spends only through the MCP server |
@@ -48,8 +48,8 @@ one of them wins and the other is told.
   pay twice.
 - **A provider can only settle its own payments.** Each has its own webhook address and key, and a payment keeps the provider
   it was sent through.
-- **An unsigned webhook is not believed.** Flutterwave's only carries a shared secret, so anyone who sees it could change the
-  rest. It makes AskOga look the payment up, and only that answer counts.
+- **A webhook that is not fully signed is not believed.** Flutterwave's only carries a shared secret. Nomba's signature leaves out
+  the reference and the amount. Either one makes AskOga look the payment up, and only that answer counts.
 - **Turning one off** stops new payments through it. Unfinished ones keep their budget reserved until it is back on.
 
 To add one, write a package that implements `PaymentProvider`, a mock that extends `MockProvider`, and its settings in
@@ -59,7 +59,8 @@ To add one, write a package that implements `PaymentProvider`, a mock that exten
 
 A provider can use one address for both modes, so only the key decides whether money is real. These checks keep them apart:
 
-- **Paystack and Flutterwave are test only.** Their clients refuse a live key, and live mode refuses to start with them on.
+- **Paystack, Flutterwave and Nomba are test only.** The first two refuse a live key. Nomba's keys do not say which kind they
+  are, so its client only calls the sandbox address. Live mode refuses to start with any of them on.
 - **The mode comes from the key.** Each mode has its own setting for it and refuses the other's prefix.
 - **Live needs a live command.** `KORA_MODE=live` with `pnpm start` stops with an error, and so does `pnpm start:live`
   without it.
@@ -93,6 +94,7 @@ Lock order is agent, then payment, then audit log. Breaking it can deadlock.
 | Approval link | One-time token | `/a/:token`: GET shows the payment, POST decides |
 | Provider | Webhook signature | `/webhooks/kora`, `/webhooks/paystack` |
 | Flutterwave | Shared secret in `verif-hash`, then a lookup | `/webhooks/flutterwave` |
+| Nomba | Signature with a timestamp, then a lookup | `/webhooks/nomba` |
 
 - **Amounts are strings in main units**, like "320000.00". Asking a language model for kobo invites mistakes of 100 times.
 - **GET never approves.** Chat apps open links to preview them.
@@ -115,8 +117,11 @@ behind, and asks providers about unfinished ones. Postgres already holds that st
 ## Known limits
 
 - Live mode has only been tested against the mock. No real payout has been made with it.
-- Paystack and Flutterwave have only been tested against mocks, not with their own test keys.
+- Paystack, Flutterwave and Nomba have only been tested against mocks, not with their own test keys.
 - Flutterwave payments must be whole naira. One with kobo fails before anything is sent.
+- Nomba payments stay unfinished if it reports one as cancelled, because it says to contact its support. The reason is in the
+  audit log if it came with the first answer.
+- Run one API process with Nomba. It keeps one session per account, so two processes would keep signing each other out.
 - A payment that comes back after it succeeded is only noticed through a webhook. Finished payments are not checked again.
 - Paystack payments stay unfinished if its dashboard asks for a one-time code, or if it reports a status we do not know to be
   final. The reason is in the audit log.
