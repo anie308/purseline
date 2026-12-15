@@ -5,7 +5,7 @@
 
 Let AI agents spend money through African fintech, inside limits a human sets and can audit.
 
-> **Unofficial. Not affiliated with or endorsed by any fintech.** Built independently on public API docs. It starts in
+> AskOga is an independent project, not affiliated with or endorsed by any fintech. Built on public API docs. It starts in
 > test mode, where no real money moves. [Live mode](#live-mode) is separate and has not been tried with real money.
 
 ## Status

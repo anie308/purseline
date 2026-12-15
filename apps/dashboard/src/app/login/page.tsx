@@ -7,7 +7,7 @@ import { ModeBar } from '@/ui/mode';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
-const NOTICE = "Unofficial. Open source, not affiliated with or endorsed by any fintech.";
+const NOTICE = 'Free and open source.';
 
 export default async function Login() {
   const mode = await walletMode();
