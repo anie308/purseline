@@ -1,11 +1,11 @@
-# AskOga: an agent wallet for African fintech
+# Purseline: an agent wallet for African fintech
 
-"Oga" is Nigerian Pidgin for boss. For the big payments, the agent has to ask. The code still uses the working name
-`agent-wallet` for packages and settings.
+A purse for your agent, and a line it cannot cross. The code still uses the working
+name `agent-wallet` for packages and settings, and the repository still has its old name, `askoga`.
 
 Let AI agents spend money through African fintech, inside limits a human sets and can audit.
 
-> AskOga is an independent project, not affiliated with or endorsed by any fintech. Built on public API docs. It starts in
+> Purseline is an independent project, not affiliated with or endorsed by any fintech. Built on public API docs. It starts in
 > test mode, where no real money moves. [Live mode](#live-mode) is separate and has not been tried with real money.
 
 ## Status
@@ -84,7 +84,7 @@ Put your test keys in `.env`. Use as many as you like, and set the others to `of
 | `FLUTTERWAVE_MODE=sandbox`, `FLUTTERWAVE_SECRET_KEY` | `pnpm sandbox-check flutterwave` |
 | `NOMBA_MODE=sandbox`, `NOMBA_ACCOUNT_ID`, `NOMBA_CLIENT_ID`, `NOMBA_CLIENT_SECRET` | `pnpm sandbox-check nomba` |
 
-Each payee is paid through the one you choose on the Payees page. All of them share the agent's one budget. AskOga never
+Each payee is paid through the one you choose on the Payees page. All of them share the agent's one budget. Purseline never
 switches by itself, because trying a second one after the first goes quiet could pay someone twice.
 
 - **With `PAYSTACK_MODE`,** turn off transfer confirmation in its dashboard, or every payment waits for a one-time code. To hear
@@ -120,7 +120,7 @@ everything in the sandbox first, then start with very small limits and one payee
    bar that says Live.
 5. Create an agent, set small limits and add one payee. Nothing copies over from test.
 6. Give the agent its `awt_live_` token and `"AGENT_WALLET_URL": "http://localhost:4001"`. Name that MCP server
-   `askoga-live`, so you can see which one the agent is using.
+   `purseline-live`, so you can see which one the agent is using.
 
 Both run on your own machine and only answer to it. Before putting either on a server, read the
 [known limits](docs/ARCHITECTURE.md#known-limits). It can also

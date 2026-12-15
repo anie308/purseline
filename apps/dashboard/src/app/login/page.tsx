@@ -16,7 +16,7 @@ export default async function Login() {
     <ModeBar mode={mode} />
     <main className="grid flex-1 grid-rows-[auto_1fr] md:grid-cols-2 md:grid-rows-1">
       <div className="bg-side flex flex-col justify-between gap-8 px-6 py-7 text-white md:p-12">
-        <p className="flex items-center gap-2 text-2xl font-bold tracking-tight"><Logo className="size-11" /> AskOga</p>
+        <p className="flex items-center gap-2 text-2xl font-bold tracking-tight"><Logo className="size-11" /> Purseline</p>
         <p className="max-w-md text-3xl leading-tight font-semibold tracking-tight text-balance md:text-5xl">
           Your agent pays. For the big ones, it asks you.
         </p>

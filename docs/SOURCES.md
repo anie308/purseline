@@ -129,7 +129,7 @@ Nothing here has been run against Nomba yet. Run `pnpm sandbox-check nomba`.
 
 ## Logos on the website
 
-The files in `apps/site/img/fintech/` belong to the companies they name. They only show which fintechs AskOga can or cannot connect to. No company made, sponsored or endorsed AskOga. If an owner asks, the logo comes down.
+The files in `apps/site/img/fintech/` belong to the companies they name. They only show which fintechs Purseline can or cannot connect to. No company made, sponsored or endorsed Purseline. If an owner asks, the logo comes down.
 
 | Logo | Where it came from |
 | --- | --- |

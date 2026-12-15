@@ -1,6 +1,6 @@
-# Contributing to AskOga
+# Contributing to Purseline
 
-Hi, I'm Aniebietabasi. I built AskOga so an AI agent can make payments without holding the owner's secret key. Thank you for
+Hi, I'm Aniebietabasi. I built Purseline so an AI agent can make payments without holding the owner's secret key. Thank you for
 taking a look. Fixes, tests, docs and questions are all welcome, and you don't need to be a payments person to help.
 
 If it's your first time here, run it with the [README](README.md), then read [how it works](docs/ARCHITECTURE.md). If a step

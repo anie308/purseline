@@ -3,7 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 
 export interface ServerOptions {
-  /** Where the AskOga API runs. */
+  /** Where the Purseline API runs. */
   apiUrl: string;
   /** This agent's own token. The server never holds a payment provider's key. */
   token: string;
@@ -25,7 +25,7 @@ export async function createMcpServer(options: ServerOptions): Promise<McpServer
     : 'TEST MODE: no real money moves.';
 
   const server = new McpServer(
-    { name: live ? 'askoga-live' : 'askoga-test', version: '0.1.0' },
+    { name: live ? 'purseline-live' : 'purseline-test', version: '0.1.0' },
     {
       instructions: live
         ? `${mode} Only pay for something you were asked to buy. Check the payee, amount and purpose before every ` +
@@ -152,7 +152,7 @@ async function respond(work: () => Promise<unknown>): Promise<CallToolResult> {
     const text =
       error instanceof ApiError
         ? error.message
-        : 'AskOga did not answer, so the result is unknown. If this was a payment, retry with the SAME ' +
+        : 'Purseline did not answer, so the result is unknown. If this was a payment, retry with the SAME ' +
           'idempotency_key so it cannot be paid twice.';
     if (!(error instanceof ApiError)) console.error(error);
     return { isError: true, content: [{ type: 'text', text }] };
@@ -173,7 +173,7 @@ function apiCaller({ apiUrl, token }: ServerOptions): ApiCall {
     if (response.status < 500 || response.status === 502) {
       if (typeof json.error === 'string') throw new ApiError(json.error);
     }
-    throw new Error(`AskOga API returned HTTP ${response.status}`);
+    throw new Error(`Purseline API returned HTTP ${response.status}`);
   };
 }
 

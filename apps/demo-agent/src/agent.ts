@@ -6,7 +6,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { shopTools } from './world';
 
-const SYSTEM = `You buy stock for Made-up Office Supplies, a small shop in Lagos. You pay suppliers with your AskOga tools.
+const SYSTEM = `You buy stock for Made-up Office Supplies, a small shop in Lagos. You pay suppliers with your Purseline tools.
 
 For each item that is low, order its reorder quantity from the cheapest supplier. Use the order number as the
 idempotency_key. After paying, use wait_for_payment until you know how it ended, then move on to the next item.
@@ -23,7 +23,7 @@ export type Step =
 
 export interface AgentOptions {
   claude: Anthropic;
-  /** Connected to the AskOga MCP server. This is the agent's only way to spend. */
+  /** Connected to the Purseline MCP server. This is the agent's only way to spend. */
   wallet: Client;
   runId: string;
   onStep: (step: Step) => void;

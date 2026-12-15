@@ -1,6 +1,6 @@
 # Recording the demo
 
-A Claude agent restocks a made-up shop and pays for it through AskOga. It takes two to three minutes. Suppliers,
+A Claude agent restocks a made-up shop and pays for it through Purseline. It takes two to three minutes. Suppliers,
 prices and emails are invented, and all money is test money.
 
 ## Before you record

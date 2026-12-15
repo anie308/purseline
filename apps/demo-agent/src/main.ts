@@ -38,11 +38,11 @@ try {
     }),
   );
 } catch {
-  fail('Could not connect to AskOga. Check that `pnpm start` is running and the token is right.');
+  fail('Could not connect to Purseline. Check that `pnpm start` is running and the token is right.');
 }
 
 const { mode } = JSON.parse(await callWallet(wallet, 'get_spending_limits', {})) as { mode?: string };
-if (mode !== 'test') fail('The demo only runs in test mode, and this AskOga is not in it.');
+if (mode !== 'test') fail('The demo only runs in test mode, and this Purseline is not in it.');
 
 try {
   heading('The agent starts its morning restock');

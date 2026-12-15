@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Docs · AskOga</title>
-<meta name="description" content="Run AskOga on your computer, connect an AI agent over MCP, set spending limits, approve payments, and learn how test and live mode stay apart.">
+<title>Docs · Purseline</title>
+<meta name="description" content="Run Purseline on your computer, connect an AI agent over MCP, set spending limits, approve payments, and learn how test and live mode stay apart.">
 <link rel="canonical" href="https://ask-oga.vercel.app/docs.html">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="AskOga">
-<meta property="og:title" content="Docs · AskOga">
-<meta property="og:description" content="Run AskOga on your computer, connect an AI agent over MCP, set spending limits, approve payments, and learn how test and live mode stay apart.">
+<meta property="og:site_name" content="Purseline">
+<meta property="og:title" content="Docs · Purseline">
+<meta property="og:description" content="Run Purseline on your computer, connect an AI agent over MCP, set spending limits, approve payments, and learn how test and live mode stay apart.">
 <meta property="og:url" content="https://ask-oga.vercel.app/docs.html">
 <meta property="og:image" content="https://ask-oga.vercel.app/social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="AskOga. Give your AI agent a wallet, not your secret key.">
+<meta property="og:image:alt" content="Purseline. Give your AI agent a wallet, not your secret key.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/hanken-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
@@ -25,7 +25,7 @@
 <a class="skip" href="#main">Skip to content</a>
 
 <header>
-  <a class="name" href="index.html"><img src="img/logo.svg" width="40" height="40" alt=""> AskOga</a>
+  <a class="name" href="index.html"><img src="img/logo.svg" width="40" height="40" alt=""> Purseline</a>
   <nav aria-label="Main">
     <a href="index.html#try">Try it</a>
     <a href="index.html#safety">Safety</a>
@@ -38,8 +38,8 @@
 <div class="doc">
   <div class="text intro">
     <h1>Docs</h1>
-    <p class="lead">AskOga sits between an AI agent and African fintech. The agent asks to pay. AskOga pays, asks you, or says no, based on limits you set.</p>
-    <p class="box">AskOga starts in <b>test mode</b>, where no real money moves. <a href="#live">Live mode</a> has its own key, database, tokens and commands, so you can't end up in it by accident.</p>
+    <p class="lead">Purseline sits between an AI agent and African fintech. The agent asks to pay. Purseline pays, asks you, or says no, based on limits you set.</p>
+    <p class="box">Purseline starts in <b>test mode</b>, where no real money moves. <a href="#live">Live mode</a> has its own key, database, tokens and commands, so you can't end up in it by accident.</p>
   </div>
 
   <nav class="toc" aria-label="On this page">
@@ -61,7 +61,7 @@
 
   <div class="text">
     <h2 id="quick-start">Quick start</h2>
-    <p>This takes you from nothing to a working AskOga on your own computer. It starts with a pretend fintech, so you don't need an account.</p>
+    <p>This takes you from nothing to a working Purseline on your own computer. It starts with a pretend fintech, so you don't need an account.</p>
     <h3>Before you start</h3>
     <p>Install these first:</p>
     <ul>
@@ -72,7 +72,7 @@
     </ul>
     <pre tabindex="0"><code>npm install -g pnpm</code></pre>
     <h3>1. Get the code</h3>
-    <p>This downloads AskOga from <a href="https://github.com/anie308/askoga">GitHub</a> into a folder called <code>askoga</code>, then goes into it. Run every command after this from that folder.</p>
+    <p>This downloads Purseline from <a href="https://github.com/anie308/askoga">GitHub</a> into a folder called <code>askoga</code>, then goes into it. Run every command after this from that folder.</p>
     <pre tabindex="0"><code>git clone https://github.com/anie308/askoga.git
 cd askoga</code></pre>
     <h3>2. Install it</h3>
@@ -90,7 +90,7 @@ cd askoga</code></pre>
       <li><b>Owner token</b>, starting with <code>awo_</code>. It signs you in to the dashboard. Keep it to yourself.</li>
       <li><b>Agent token</b>, starting with <code>awt_</code>. It lets the agent ask for payments.</li>
     </ul>
-    <h3>6. Start AskOga</h3>
+    <h3>6. Start Purseline</h3>
     <pre tabindex="0"><code>pnpm start</code></pre>
     <p>Leave that running. Open a second terminal in the same folder and start the dashboard:</p>
     <pre tabindex="0"><code>pnpm dashboard</code></pre>
@@ -101,7 +101,7 @@ cd askoga</code></pre>
     <p>It goes through, because it is under the limit. Now ask for 850,000 and it waits for you on the dashboard. No real money moves either time.</p>
 
     <h2 id="connect">Connect an agent</h2>
-    <p>AskOga comes with an MCP server, which works with Claude and any other client that can start local MCP servers. Add this to the client's configuration, with your own folder and agent token.</p>
+    <p>Purseline comes with an MCP server, which works with Claude and any other client that can start local MCP servers. Add this to the client's configuration, with your own folder and agent token.</p>
     <pre tabindex="0" aria-label="MCP client configuration"><code>{
   "mcpServers": {
     "agent-wallet": {
@@ -151,16 +151,16 @@ cd askoga</code></pre>
     <p>An agent can only pay accounts that you allow. It can suggest one, but it can't pay it until you say yes.</p>
     <ol>
       <li>On the Payees page, enter a name, bank code and account number.</li>
-      <li>AskOga asks your fintech who owns the account and shows you the name.</li>
+      <li>Purseline asks your fintech who owns the account and shows you the name.</li>
       <li>If the name is right, press <b>Allow</b>.</li>
     </ol>
-    <p>If you connected more than one fintech, each payee is paid through the one you choose. You can change it on the same page, and then you have to allow the payee again. AskOga never switches by itself, because trying a second fintech after the first one goes quiet could pay someone twice.</p>
-    <p>When an agent suggests a payee, it shows at the top of the same page with the name on the account and the agent's reason. AskOga warns you if you already have a payee with that name at another account, because fake "our bank details changed" messages look like that. If you refuse, no agent can suggest that account again, but you can still add it yourself.</p>
+    <p>If you connected more than one fintech, each payee is paid through the one you choose. You can change it on the same page, and then you have to allow the payee again. Purseline never switches by itself, because trying a second fintech after the first one goes quiet could pay someone twice.</p>
+    <p>When an agent suggests a payee, it shows at the top of the same page with the name on the account and the agent's reason. Purseline warns you if you already have a payee with that name at another account, because fake "our bank details changed" messages look like that. If you refuse, no agent can suggest that account again, but you can still add it yourself.</p>
 
     <h2 id="approvals">Approvals</h2>
     <p>A payment above your "Ask me above" limit waits on the Overview page. You have 15 minutes to approve or deny it. If you do nothing, it is not paid.</p>
-    <p>When you approve, AskOga checks the other rules again. If the budget ran out while the payment waited, it is still denied.</p>
-    <p>With <code>APPROVAL_LINKS=console</code>, AskOga also prints a link in the terminal that opens the approval without signing in. <b>Anyone with that link can approve the payment</b>, so use it on your own machine only. Each link works once.</p>
+    <p>When you approve, Purseline checks the other rules again. If the budget ran out while the payment waited, it is still denied.</p>
+    <p>With <code>APPROVAL_LINKS=console</code>, Purseline also prints a link in the terminal that opens the approval without signing in. <b>Anyone with that link can approve the payment</b>, so use it on your own machine only. Each link works once.</p>
 
     <h2 id="statuses">Payment statuses</h2>
     <table>
@@ -175,7 +175,7 @@ cd askoga</code></pre>
         <tr><td>Money returned</td><td><code>reversed</code></td><td>The money was sent and then came back, and so did the budget</td></tr>
       </tbody>
     </table>
-    <p>If your fintech does not answer, AskOga keeps the payment as "Sent" and keeps checking. It does not guess, and it does not send the payment twice.</p>
+    <p>If your fintech does not answer, Purseline keeps the payment as "Sent" and keeps checking. It does not guess, and it does not send the payment twice.</p>
 
     <h2 id="refusals">Why a payment is denied</h2>
     <p>The agent and the dashboard both show the reason. If several rules say no, you see all of them.</p>
@@ -217,7 +217,7 @@ NOMBA_CLIENT_SECRET=...</code></pre>
     <pre tabindex="0"><code>pnpm sandbox-check flutterwave</code></pre>
     <pre tabindex="0"><code>pnpm sandbox-check nomba</code></pre>
     <p>The third one needs transfers by API turned on and your server's IP address allowed in its dashboard. It takes whole naira only, and a test payment takes about a minute. The fourth makes live and sandbox keys together, so make sure you copy the sandbox ones.</p>
-    <p>Your fintech's docs list the test bank accounts to use. You don't need to set up a webhook to see payments finish: AskOga asks about unfinished ones every 30 seconds. To hear about money that comes back later, you do need one. The address is <code>/webhooks/</code> and the name in the setting, such as <code>/webhooks/paystack</code>. Not every fintech reports it.</p>
+    <p>Your fintech's docs list the test bank accounts to use. You don't need to set up a webhook to see payments finish: Purseline asks about unfinished ones every 30 seconds. To hear about money that comes back later, you do need one. The address is <code>/webhooks/</code> and the name in the setting, such as <code>/webhooks/paystack</code>. Not every fintech reports it.</p>
 
     <h2 id="live">Live mode</h2>
     <p class="box"><b>Live mode moves real money.</b> It has been tested against a pretend fintech only, and nobody has proved it with a real payout yet. Try everything in the sandbox first. It works with <code>KORA_MODE</code> only for now, and refuses the others.</p>
@@ -243,7 +243,7 @@ NOMBA_CLIENT_SECRET=...</code></pre>
     <p>Sign in, create an agent, set very small limits and add one payee you know. Nothing copies over from test. Then connect the agent, under a name you can't confuse with the test one:</p>
     <pre tabindex="0" aria-label="live MCP client configuration"><code>{
   "mcpServers": {
-    "askoga-live": {
+    "purseline-live": {
       "command": "pnpm",
       "args": ["--silent", "--dir", "/path/to/askoga/apps/mcp-server", "start"],
       "env": {
@@ -321,19 +321,19 @@ NOMBA_CLIENT_SECRET=...</code></pre>
     <dl>
       <dt>"This token was not recognised" when you sign in</dt>
       <dd>Use the owner token, which starts with <code>awo_</code>. If you lost it, it cannot be recovered. Run <code>pnpm seed</code> again to create a new business.</dd>
-      <dt>The dashboard says AskOga is not answering</dt>
+      <dt>The dashboard says Purseline is not answering</dt>
       <dd>Check that <code>pnpm start</code> is still running in its own terminal.</dd>
       <dt>The API says "Check your .env file"</dt>
       <dd>A setting is missing or wrong. The message names it.</dd>
       <dt>The agent cannot find its tools</dt>
       <dd>Start <code>pnpm start</code> first, then restart your MCP client. Check the folder and the agent token in its configuration.</dd>
       <dt>A payment stays on "Sent"</dt>
-      <dd>Your fintech has not confirmed it. AskOga keeps checking, so do not pay it again some other way.</dd>
+      <dd>Your fintech has not confirmed it. Purseline keeps checking, so do not pay it again some other way.</dd>
     </dl>
     <p class="box">Still stuck? See the <a href="contact.html">contact page</a>.</p>
 
     <h2 id="contribute">Contribute</h2>
-    <p>AskOga is open source, and help is welcome. You don't need to be a payments person. Approvals on WhatsApp, and setup on Mac and Linux, are good places to start.</p>
+    <p>Purseline is open source, and help is welcome. You don't need to be a payments person. Approvals on WhatsApp, and setup on Mac and Linux, are good places to start.</p>
     <ul>
       <li><b>Found a problem or have an idea?</b> <a href="https://github.com/anie308/askoga/issues">Open an issue</a>.</li>
       <li><b>Want to change something?</b> Read the <a href="https://github.com/anie308/askoga/blob/main/CONTRIBUTING.md">note for contributors</a> first. It has the rules and the steps.</li>
@@ -345,8 +345,8 @@ NOMBA_CLIENT_SECRET=...</code></pre>
 
 <footer>
   <div>
-    <a class="name" href="index.html"><img src="img/icon.svg" width="44" height="44" alt=""> AskOga</a>
-    <p><b>AskOga</b> is an independent open source project for African fintech, under the MIT licence. It is not affiliated with or endorsed by any fintech. Business names are made up.</p>
+    <a class="name" href="index.html"><img src="img/icon.svg" width="44" height="44" alt=""> Purseline</a>
+    <p><b>Purseline</b> is an independent open source project for African fintech, under the MIT licence. It is not affiliated with or endorsed by any fintech. Business names are made up.</p>
   </div>
   <nav aria-label="Footer">
     <a href="docs.html">Docs</a>

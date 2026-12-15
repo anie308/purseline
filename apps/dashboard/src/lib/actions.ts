@@ -38,7 +38,7 @@ export async function signIn(form: FormData): Promise<Result> {
   try {
     if ((await apiWithToken(token, '/payees')) === 'unauthorized') return { error: 'This token was not recognised.' };
   } catch (error) {
-    if (error instanceof ApiError) return { error: 'AskOga is not answering. Check that its API is running.' };
+    if (error instanceof ApiError) return { error: 'Purseline is not answering. Check that its API is running.' };
     throw error;
   }
   (await cookies()).set(SESSION, token, {

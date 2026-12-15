@@ -25,7 +25,7 @@ const app = await createApp(new OwnerService(db, config.providers), payments);
 await app.listen(config.PORT, '127.0.0.1');
 const { KORA_MODE, PAYSTACK_MODE, FLUTTERWAVE_MODE, NOMBA_MODE } = config;
 console.log(
-  `AskOga API on http://localhost:${config.PORT} `
+  `Purseline API on http://localhost:${config.PORT} `
   + `(Kora: ${KORA_MODE}, Paystack: ${PAYSTACK_MODE}, Flutterwave: ${FLUTTERWAVE_MODE}, Nomba: ${NOMBA_MODE})`,
 );
 if (config.providers.mode === 'live') {

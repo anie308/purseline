@@ -39,7 +39,7 @@ export async function apiWithToken<T>(
       signal: AbortSignal.timeout(60_000),
     });
   } catch {
-    throw new ApiError('AskOga did not answer, so the result is unknown. Reload to see what happened.');
+    throw new ApiError('Purseline did not answer, so the result is unknown. Reload to see what happened.');
   }
   if (response.status === 401) return 'unauthorized';
   const json = (await response.json().catch(() => null)) as { error?: unknown } | null;

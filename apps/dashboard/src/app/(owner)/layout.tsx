@@ -28,7 +28,7 @@ export default async function OwnerLayout({ children }: { children: ReactNode })
       <header className="bg-side px-3 pt-3 pb-2 text-white md:sticky md:top-9 md:flex md:h-[calc(100dvh-2.25rem)] md:flex-col md:overflow-y-auto md:px-4 md:py-6">
         <div className="mb-2 flex items-center justify-between md:mb-8">
           <Link href="/" className="flex items-center gap-2 rounded-lg px-2 text-xl font-bold tracking-tight">
-            <Logo /> AskOga
+            <Logo /> Purseline
           </Link>
           <form action={signOut} className="md:hidden">
             <button className="text-side-ink grid size-11 place-items-center rounded-lg" aria-label="Sign out"><Icon name="exit" /></button>

@@ -88,7 +88,7 @@ it('offers exactly eight tools, and tells the agent its limits and that this is 
   expect(pay).toContain('at most NGN 1000000.00 per payment');
   expect(pay).toContain('above NGN 500000.00 wait');
   expect(pay).toContain('TEST MODE');
-  expect(client.getServerVersion()?.name).toBe('askoga-test');
+  expect(client.getServerVersion()?.name).toBe('purseline-test');
 });
 
 it('runs the whole demo', async () => {

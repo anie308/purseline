@@ -49,7 +49,7 @@ one of them wins and the other is told.
 - **A provider can only settle its own payments.** Each has its own webhook address and key, and a payment keeps the provider
   it was sent through.
 - **A webhook that is not fully signed is not believed.** Flutterwave's only carries a shared secret. Nomba's signature leaves out
-  the reference and the amount. Either one makes AskOga look the payment up, and only that answer counts.
+  the reference and the amount. Either one makes Purseline look the payment up, and only that answer counts.
 - **Turning one off** stops new payments through it. Unfinished ones keep their budget reserved until it is back on.
 
 To add one, write a package that implements `PaymentProvider`, a mock that extends `MockProvider`, and its settings in

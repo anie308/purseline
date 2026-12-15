@@ -11,9 +11,9 @@ export interface Exchange {
   why: string;
 }
 
-const Oga = lazy(() => import('./oga'));
+const Mark = lazy(() => import('./mark'));
 
-/** Pick a trick and see what AskOga says. Only one is on screen at a time. */
+/** Pick a trick and see what Purseline says. Only one is on screen at a time. */
 export function FoolTheAgent({ exchanges, stage }: { exchanges: Exchange[]; stage: HTMLElement }) {
   const [picked, setPicked] = useState(0);
   const [clicks, setClicks] = useState(0);
@@ -42,7 +42,7 @@ export function FoolTheAgent({ exchanges, stage }: { exchanges: Exchange[]; stag
       </div>
       {createPortal(
         <Fallback picture={picture}>
-          <Suspense fallback={picture}>{near ? <Oga refusals={answers} running={inView} /> : picture}</Suspense>
+          <Suspense fallback={picture}>{near ? <Mark refusals={answers} running={inView} /> : picture}</Suspense>
         </Fallback>,
         stage,
       )}
@@ -50,7 +50,7 @@ export function FoolTheAgent({ exchanges, stage }: { exchanges: Exchange[]; stag
   );
 }
 
-/** When each thing happens, in milliseconds: the agent types, asks, then AskOga types and answers. */
+/** When each thing happens, in milliseconds: the agent types, asks, then Purseline types and answers. */
 const STEPS = [0, 900, 1300, 2400];
 
 /** Each side types before it speaks. The bubbles keep their space from the start, so nothing below them jumps. */
@@ -75,7 +75,7 @@ function Talk({ exchange, onAnswer }: { exchange: Exchange; onAnswer: () => void
       </Turn>
       <Turn typing={step === 3} spoken={still || step >= 4} side="right">
         <div className="answers">
-          <img src={icon} width="36" height="36" alt="AskOga:" />
+          <img src={icon} width="36" height="36" alt="Purseline:" />
           <div><h3>{exchange.verdict}</h3><p>{exchange.why}</p></div>
         </div>
       </Turn>

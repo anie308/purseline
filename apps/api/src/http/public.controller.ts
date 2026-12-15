@@ -14,7 +14,7 @@ const BANDS: Record<Mode, string> = {
 };
 
 const LOGO =
-  '<svg width="32" height="32" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><circle cx="24" cy="30" r="12" fill="none" stroke="currentColor" stroke-width="7"/><path fill="#ffc61a" d="M9.5 21.5C9 12 13 5.5 20 4.5c7-1 10 2.5 15 2 6-.6 9.5 4 8.5 8.5-.8 3.6-3.5 5-6 5.5C29 15.5 18 16 9.5 21.5Z"/><path fill="none" stroke="#ffc61a" stroke-width="3.5" stroke-linecap="round" d="M8 25.5C16 18.5 30 17 40 23" /></svg>';
+  '<svg width="32" height="32" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M10 42.5V18.3a14 14 0 1 1 14 14" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><circle cx="24" cy="18.3" r="5.5" fill="#ffc61a"/></svg>';
 
 /** Routes with no login. Each one checks its own proof: a one-time token or the provider's signature. */
 @Controller()
@@ -109,5 +109,5 @@ function render(mode: Mode, title: string, body: string): string {
   button { flex: 1; min-height: 3rem; font: inherit; font-weight: 600; border-radius: .6rem; cursor: pointer;
            border: 1px solid #1f4bb0; background: #1f4bb0; color: #fff }
   button.deny { background: transparent; color: inherit; border-color: currentColor }
-</style></head><body><p class="mode ${mode}">${BANDS[mode]}</p><p class="name">${LOGO}AskOga</p><h1>${title}</h1>${body}</body></html>`;
+</style></head><body><p class="mode ${mode}">${BANDS[mode]}</p><p class="name">${LOGO}Purseline</p><h1>${title}</h1>${body}</body></html>`;
 }

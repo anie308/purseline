@@ -11,6 +11,6 @@ try {
   const server = await createMcpServer({ apiUrl: process.env.AGENT_WALLET_URL ?? 'http://localhost:4000', token });
   await server.connect(new StdioServerTransport());
 } catch (error) {
-  console.error('Could not reach AskOga:', error instanceof Error ? error.message : error);
+  console.error('Could not reach Purseline:', error instanceof Error ? error.message : error);
   process.exit(1);
 }

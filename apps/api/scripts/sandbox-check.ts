@@ -61,7 +61,7 @@ await show('Status of a payout that does not exist', () => provider.getPayout(`a
 const reference = `aw-${randomUUID()}`;
 const request = {
   reference, amount: 100_000n, currency: 'NGN', bankCode: good[0], accountNumber: good[1],
-  accountName: 'Example Furniture', narration: 'AskOga sandbox check', customer: { name: 'Example Furniture', email: 'owner@example.com' },
+  accountName: 'Example Furniture', narration: 'Purseline sandbox check', customer: { name: 'Example Furniture', email: 'owner@example.com' },
 };
 await show('Test payout', () => provider.payout(request));
 const repeat = acceptsRepeats ? 'this sandbox accepts it, so it proves nothing' : 'must not be accepted';

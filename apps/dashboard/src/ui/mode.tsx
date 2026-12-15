@@ -3,7 +3,7 @@ import type { Mode } from '@/lib/api';
 const TEXT = {
   live: ['Live', 'Real money. What you approve here is paid for real.'],
   test: ['Test', 'No real money moves here.'],
-  unknown: ['Mode unknown', 'AskOga is not answering. Treat this as live until it does.'],
+  unknown: ['Mode unknown', 'Purseline is not answering. Treat this as live until it does.'],
 } as const;
 
 /** On every page, and worded as well as coloured, so test and live can never be mistaken for each other. */

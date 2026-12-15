@@ -105,7 +105,7 @@ describe('a live wallet', () => {
     const response = await fetch(`${url}/agent/limits`, { headers: { authorization: `Bearer ${token}` } });
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({
-      error: 'This is a test token, but this AskOga is in live mode. Check the address and the token.',
+      error: 'This is a test token, but this Purseline is in live mode. Check the address and the token.',
     });
   });
 });

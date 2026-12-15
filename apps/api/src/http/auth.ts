@@ -14,7 +14,7 @@ function refuse(owners: OwnerService, token: string, who: string): never {
   throw new UserError(
     mode === owners.mode
       ? `This ${who} token is not valid.`
-      : `This is a ${mode} token, but this AskOga is in ${owners.mode} mode. Check the address and the token.`,
+      : `This is a ${mode} token, but this Purseline is in ${owners.mode} mode. Check the address and the token.`,
     401,
   );
 }
