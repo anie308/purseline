@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Docs · Purseline</title>
 <meta name="description" content="Run Purseline on your computer, connect an AI agent over MCP, set spending limits, approve payments, and learn how test and live mode stay apart.">
-<link rel="canonical" href="https://ask-oga.vercel.app/docs.html">
+<link rel="canonical" href="https://purseline.vercel.app/docs.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Purseline">
 <meta property="og:title" content="Docs · Purseline">
 <meta property="og:description" content="Run Purseline on your computer, connect an AI agent over MCP, set spending limits, approve payments, and learn how test and live mode stay apart.">
-<meta property="og:url" content="https://ask-oga.vercel.app/docs.html">
-<meta property="og:image" content="https://ask-oga.vercel.app/social.png">
+<meta property="og:url" content="https://purseline.vercel.app/docs.html">
+<meta property="og:image" content="https://purseline.vercel.app/social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Purseline. Give your AI agent a wallet, not your secret key.">
@@ -72,9 +72,9 @@
     </ul>
     <pre tabindex="0"><code>npm install -g pnpm</code></pre>
     <h3>1. Get the code</h3>
-    <p>This downloads Purseline from <a href="https://github.com/anie308/askoga">GitHub</a> into a folder called <code>askoga</code>, then goes into it. Run every command after this from that folder.</p>
-    <pre tabindex="0"><code>git clone https://github.com/anie308/askoga.git
-cd askoga</code></pre>
+    <p>This downloads Purseline from <a href="https://github.com/anie308/purseline">GitHub</a> into a folder called <code>purseline</code>, then goes into it. Run every command after this from that folder.</p>
+    <pre tabindex="0"><code>git clone https://github.com/anie308/purseline.git
+cd purseline</code></pre>
     <h3>2. Install it</h3>
     <pre tabindex="0"><code>pnpm install</code></pre>
     <h3>3. Create your settings file</h3>
@@ -106,7 +106,7 @@ cd askoga</code></pre>
   "mcpServers": {
     "agent-wallet": {
       "command": "pnpm",
-      "args": ["--silent", "--dir", "/path/to/askoga/apps/mcp-server", "start"],
+      "args": ["--silent", "--dir", "/path/to/purseline/apps/mcp-server", "start"],
       "env": { "AGENT_WALLET_TOKEN": "awt_..." }
     }
   }
@@ -245,7 +245,7 @@ NOMBA_CLIENT_SECRET=...</code></pre>
   "mcpServers": {
     "purseline-live": {
       "command": "pnpm",
-      "args": ["--silent", "--dir", "/path/to/askoga/apps/mcp-server", "start"],
+      "args": ["--silent", "--dir", "/path/to/purseline/apps/mcp-server", "start"],
       "env": {
         "AGENT_WALLET_URL": "http://localhost:4001",
         "AGENT_WALLET_TOKEN": "awt_live_..."
@@ -335,8 +335,8 @@ NOMBA_CLIENT_SECRET=...</code></pre>
     <h2 id="contribute">Contribute</h2>
     <p>Purseline is open source, and help is welcome. You don't need to be a payments person. Approvals on WhatsApp, and setup on Mac and Linux, are good places to start.</p>
     <ul>
-      <li><b>Found a problem or have an idea?</b> <a href="https://github.com/anie308/askoga/issues">Open an issue</a>.</li>
-      <li><b>Want to change something?</b> Read the <a href="https://github.com/anie308/askoga/blob/main/CONTRIBUTING.md">note for contributors</a> first. It has the rules and the steps.</li>
+      <li><b>Found a problem or have an idea?</b> <a href="https://github.com/anie308/purseline/issues">Open an issue</a>.</li>
+      <li><b>Want to change something?</b> Read the <a href="https://github.com/anie308/purseline/blob/main/CONTRIBUTING.md">note for contributors</a> first. It has the rules and the steps.</li>
       <li><b>Found a security problem?</b> Please <a href="contact.html">report it by email</a>, not in an issue.</li>
     </ul>
   </div>
@@ -350,7 +350,7 @@ NOMBA_CLIENT_SECRET=...</code></pre>
   </div>
   <nav aria-label="Footer">
     <a href="docs.html">Docs</a>
-    <a href="https://github.com/anie308/askoga">GitHub</a>
+    <a href="https://github.com/anie308/purseline">GitHub</a>
     <a href="terms.html">Terms</a>
     <a href="privacy.html">Privacy</a>
     <a href="contact.html">Contact</a>

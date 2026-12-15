@@ -1,7 +1,7 @@
 # Purseline: an agent wallet for African fintech
 
 A purse for your agent, and a line it cannot cross. The code still uses the working
-name `agent-wallet` for packages and settings, and the repository still has its old name, `askoga`.
+name `agent-wallet` for packages and settings.
 
 Let AI agents spend money through African fintech, inside limits a human sets and can audit.
 
@@ -21,11 +21,11 @@ Not built yet: WhatsApp messages.
 You need [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org) 22 or newer, pnpm (`npm install -g pnpm`) and
 [Docker Desktop](https://www.docker.com/products/docker-desktop/), open and running. You don't need a fintech account.
 
-1. Get the code. Run everything after this from the `askoga` folder.
+1. Get the code. Run everything after this from the `purseline` folder.
 
    ```
-   git clone https://github.com/anie308/askoga.git
-   cd askoga
+   git clone https://github.com/anie308/purseline.git
+   cd purseline
    ```
 
 2. Install it and create your settings file. The defaults work as they are.
@@ -66,7 +66,7 @@ Then connect an agent. For any MCP client that starts local servers:
   "mcpServers": {
     "agent-wallet": {
       "command": "pnpm",
-      "args": ["--silent", "--dir", "/path/to/askoga/apps/mcp-server", "start"],
+      "args": ["--silent", "--dir", "/path/to/purseline/apps/mcp-server", "start"],
       "env": { "AGENT_WALLET_TOKEN": "awt_..." }
     }
   }
