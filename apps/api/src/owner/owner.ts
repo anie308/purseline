@@ -1,10 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { DataSource } from 'typeorm';
-import type { KoraGateway, Mode } from '@agent-wallet/kora-client';
 import type { Policy } from '@agent-wallet/policy-engine';
+import type { Mode, PaymentProvider, Providers } from '@agent-wallet/provider';
 import { audit, findBrokenAuditEvent } from '../audit/audit';
 import { one, sql, type Row, type Tx } from '../db';
-import { koraUnavailable, UserError } from '../errors';
+import { unavailable, UserError } from '../errors';
 
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -12,12 +12,23 @@ export const hashToken = (token: string) => createHash('sha256').update(token).d
 export class OwnerService {
   constructor(
     private readonly db: DataSource,
-    private readonly kora: KoraGateway,
+    private readonly providers: Providers,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
   get mode(): Mode {
-    return this.kora.mode;
+    return this.providers.mode;
+  }
+
+  /** The default comes first. */
+  listProviders(): { id: string; name: string }[] {
+    return this.providers.all.map(({ id, name }) => ({ id, name }));
+  }
+
+  private provider(id: string): PaymentProvider {
+    const provider = this.providers.find(id);
+    if (!provider) throw new UserError('That payment provider is not set up.');
+    return provider;
   }
 
   /** The mode is in the token, so a person or a log reader can tell a live one at a glance. */
@@ -63,7 +74,7 @@ export class OwnerService {
   async listPayees(ownerId: string): Promise<Row[]> {
     return sql(
       this.db.manager,
-      `SELECT id, name, bank_code, account_number, verified_name, allowlisted
+      `SELECT id, name, bank_code, account_number, verified_name, allowlisted, provider
        FROM payees WHERE owner_id = $1 ORDER BY name`,
       [ownerId],
     );
@@ -73,7 +84,7 @@ export class OwnerService {
     return sql(
       this.db.manager,
       `SELECT i.id, i.agent_id, g.name AS agent, i.payee_id, p.name AS payee, i.requested_payee, i.amount, i.currency, i.purpose, i.status,
-              i.decision_reasons, i.policy_version, i.reference, i.created_at
+              i.decision_reasons, i.policy_version, i.reference, i.created_at, i.provider
        FROM payment_intents i JOIN agents g ON g.id = i.agent_id LEFT JOIN payees p ON p.id = i.payee_id
        WHERE g.owner_id = $1 AND ($2::uuid IS NULL OR i.agent_id = $2) AND ($3::text IS NULL OR i.status = $3)
        ORDER BY i.created_at DESC LIMIT 200`,
@@ -162,33 +173,63 @@ export class OwnerService {
     });
   }
 
-  /** Checks the account name with Kora first, so the owner sees it before allowing payments. */
+  /** Checks the account name with the provider first, so the owner sees it before allowing payments. */
   async addPayee(
     ownerId: string,
-    payee: { name: string; bankCode: string; accountNumber: string; currency: string },
-  ): Promise<{ id: string; verifiedName: string | null }> {
+    payee: { name: string; bankCode: string; accountNumber: string; currency: string; provider?: string },
+  ): Promise<{ id: string; verifiedName: string; provider: string }> {
+    const provider = payee.provider === undefined ? this.providers.default : this.provider(payee.provider);
     const taken = await one(
       this.db.manager,
       'SELECT id FROM payees WHERE owner_id = $1 AND bank_code = $2 AND account_number = $3',
       [ownerId, payee.bankCode, payee.accountNumber],
     );
     if (taken) throw new UserError('You already added this account.', 409);
-    const verifiedName = await this.kora.resolveAccount(payee.bankCode, payee.accountNumber, payee.currency)
-      .catch(koraUnavailable);
+    const verifiedName = await provider.resolveAccount(payee.bankCode, payee.accountNumber, payee.currency)
+      .catch(unavailable(provider.name));
     if (verifiedName === null) {
-      throw new UserError('Kora could not find this account, so it was not added. Check the bank code and account number.');
+      throw new UserError(
+        `${provider.name} could not find this account, so it was not added. Check the bank code and account number.`,
+      );
     }
     return this.db.transaction(async (tx) => {
       const row = await one(
         tx,
-        `INSERT INTO payees (owner_id, name, bank_code, account_number, verified_name)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [ownerId, payee.name, payee.bankCode, payee.accountNumber, verifiedName],
+        `INSERT INTO payees (owner_id, name, bank_code, account_number, verified_name, provider)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [ownerId, payee.name, payee.bankCode, payee.accountNumber, verifiedName, provider.id],
       );
-      const payload = { payeeId: row!.id, ...payee, verifiedName };
+      const payload = { payeeId: row!.id, ...payee, verifiedName, provider: provider.id };
       await audit(tx, this.now(), `owner:${ownerId}`, 'payee.added', null, payload);
-      return { id: row!.id, verifiedName };
+      return { id: row!.id, verifiedName, provider: provider.name };
     });
+  }
+
+  /**
+   * Pays this account through another provider from now on. Agents cannot pay it until the owner allows it again, because
+   * the new provider may give a different account name.
+   */
+  async setPayeeProvider(ownerId: string, payeeId: string, providerId: string): Promise<{ verifiedName: string; provider: string }> {
+    const provider = this.provider(providerId);
+    const payee = await one(this.db.manager, 'SELECT * FROM payees WHERE id = $1 AND owner_id = $2', [payeeId, ownerId]);
+    if (!payee) throw new UserError('Payee not found.', 404);
+    if (payee.provider === providerId) throw new UserError(`This payee already uses ${provider.name}.`, 409);
+    const verifiedName = await provider.resolveAccount(payee.bank_code, payee.account_number, 'NGN')
+      .catch(unavailable(provider.name));
+    if (verifiedName === null) {
+      throw new UserError(
+        `${provider.name} could not find this account, so nothing changed. It may use a different code for this bank.`,
+      );
+    }
+    await this.db.transaction(async (tx) => {
+      await tx.query('UPDATE payees SET provider = $2, verified_name = $3, allowlisted = false WHERE id = $1', [
+        payeeId, providerId, verifiedName,
+      ]);
+      await audit(tx, this.now(), `owner:${ownerId}`, 'payee.provider_changed', null, {
+        payeeId, from: payee.provider, to: providerId, verifiedName,
+      });
+    });
+    return { verifiedName, provider: provider.name };
   }
 
   /**
@@ -198,7 +239,7 @@ export class OwnerService {
   async listPayeeRequests(ownerId: string): Promise<Row[]> {
     return sql(
       this.db.manager,
-      `SELECT r.id, g.name AS agent, r.name, r.bank_code, r.account_number, r.verified_name, r.reason, r.created_at,
+      `SELECT r.id, g.name AS agent, r.name, r.bank_code, r.account_number, r.verified_name, r.reason, r.created_at, r.provider,
               EXISTS (SELECT 1 FROM payees p WHERE p.owner_id = r.owner_id AND lower(trim(p.name)) = lower(trim(r.name))
                         AND (p.bank_code, p.account_number) <> (r.bank_code, r.account_number)) AS name_in_use
        FROM payee_requests r JOIN agents g ON g.id = r.agent_id
@@ -223,10 +264,10 @@ export class OwnerService {
         // The owner may have added the same account by hand since. Keep their name for it.
         const payee = await one(
           tx,
-          `INSERT INTO payees (owner_id, name, bank_code, account_number, verified_name, allowlisted)
-           VALUES ($1, $2, $3, $4, $5, true)
+          `INSERT INTO payees (owner_id, name, bank_code, account_number, verified_name, provider, allowlisted)
+           VALUES ($1, $2, $3, $4, $5, $6, true)
            ON CONFLICT (owner_id, bank_code, account_number) DO UPDATE SET allowlisted = true RETURNING id`,
-          [ownerId, request.name, request.bank_code, request.account_number, request.verified_name],
+          [ownerId, request.name, request.bank_code, request.account_number, request.verified_name, request.provider],
         );
         payeeId = payee!.id;
       }

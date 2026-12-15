@@ -16,6 +16,6 @@ export function presentLimits({ mode, agentStatus, policy, usage, payees }: Spen
       monthly_budget_left: left(policy.monthlyBudget, usage.thisMonth),
       requests_left_this_hour: Math.max(0, policy.maxTxnsPerHour - usage.requestsLastHour),
     },
-    payees: payees.map((p) => ({ payee_id: p.id, name: p.name, account_name: p.verifiedName })),
+    payees: payees.map((p) => ({ payee_id: p.id, name: p.name, account_name: p.verifiedName, paid_through: p.provider })),
   };
 }

@@ -1,0 +1,9 @@
+{
+  "name": "@agent-wallet/flutterwave-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./mock": "./src/mock.ts" },
+  "scripts": { "test": "vitest run", "typecheck": "tsc -p ." },
+  "dependencies": { "@agent-wallet/provider": "workspace:*" }
+}

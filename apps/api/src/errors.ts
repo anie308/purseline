@@ -5,7 +5,10 @@ export class UserError extends Error {
   }
 }
 
-export function koraUnavailable(error: unknown): never {
-  console.error('Kora read failed:', error instanceof Error ? error.message : error);
-  throw new UserError('Kora could not answer right now. Try again later.', 502);
+/** For `.catch()` on a read. `name` is the provider's. */
+export function unavailable(name: string) {
+  return (error: unknown): never => {
+    console.error(`${name} read failed:`, error instanceof Error ? error.message : error);
+    throw new UserError(`${name} could not answer right now. Try again later.`, 502);
+  };
 }

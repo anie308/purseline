@@ -1,10 +1,10 @@
-/** Kora uses major units with two decimals; we use integer minor units. */
+/** Amounts in main units, such as naira, with two decimals. Inside, we use whole minor units, such as kobo. */
 export function toMajor(minor: bigint): number {
   if (minor < 0n || minor > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('amount out of range');
   return Number(minor) / 100;
 }
 
-/** Kora sends amounts as strings in some responses and numbers in others. */
+/** Takes a string or a number, because providers and agents send both. */
 export function toMinor(major: unknown): bigint {
   const match = /^(\d+)(?:\.(\d{1,2})0*)?$/.exec(String(major));
   if ((typeof major !== 'string' && typeof major !== 'number') || !match) {

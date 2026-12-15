@@ -78,10 +78,11 @@ type Tone = 'good' | 'wait' | 'bad' | 'plain';
 const STATUS: Record<string, [label: string, tone: Tone]> = {
   held: ['Waiting for you', 'wait'],
   approved: ['Sending', 'plain'],
-  processing: ['Sent to Kora', 'plain'],
+  processing: ['Sent', 'plain'],
   succeeded: ['Paid', 'good'],
   denied: ['Denied', 'bad'],
   failed: ['Failed', 'bad'],
+  reversed: ['Money returned', 'bad'],
   cancelled: ['Cancelled by agent', 'plain'],
   active: ['Active', 'good'],
   paused: ['Paused', 'wait'],
@@ -95,6 +96,7 @@ const ACTIONS: Record<string, string> = {
   'policy.set': 'Limits changed',
   'payee.added': 'Payee added',
   'payee.allowlist_changed': 'Payee permission changed',
+  'payee.provider_changed': 'Payee moved to another provider',
   'payee.requested': 'Agent suggested a payee',
   'payee.request_accepted': 'Suggested payee accepted',
   'payee.request_refused': 'Suggested payee refused',
@@ -104,12 +106,16 @@ const ACTIONS: Record<string, string> = {
   'approval.denied': 'Approval refused',
   'approval.expired': 'Approval expired',
   'approval.notify_failed': 'Could not notify the owner',
-  'kora.payout_sent': 'Payout sent to Kora',
-  'kora.payout_response': 'Kora replied',
+  'payout.sent': 'Payout sent',
+  'payout.response': 'Payment provider replied',
+  // From before there was more than one provider. The log cannot be rewritten.
+  'kora.payout_sent': 'Payout sent',
+  'kora.payout_response': 'Payment provider replied',
   'payment.succeeded': 'Payment confirmed',
   'payment.failed': 'Payment failed',
   'payment.late_success': 'Payment confirmed late',
-  'payment.conflict': 'Kora disagreed with our record',
+  'payment.reversed': 'Money returned',
+  'payment.conflict': 'Payment provider disagreed with our record',
   'balance.checked': 'Balance checked',
   'account.looked_up': 'Account name looked up',
 };
@@ -120,5 +126,6 @@ const POSTINGS: Record<string, string> = {
   settle: 'Paid',
   release: 'Returned to budget',
   late_settle: 'Paid (confirmed late)',
+  reverse: 'Money returned',
 };
 export const posting = (value: string) => POSTINGS[value] ?? value;

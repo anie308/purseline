@@ -9,6 +9,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { afterAll, beforeAll, expect, inject, it } from 'vitest';
 import { createApp, createDataSource, OwnerService, PaymentsService, type ApprovalNotice } from '@agent-wallet/api';
 import { MockKora } from '@agent-wallet/kora-client/mock';
+import { Providers } from '@agent-wallet/provider';
 
 const kora = new MockKora();
 const notices: ApprovalNotice[] = [];
@@ -43,9 +44,9 @@ const sendWebhook = async (paymentId: string) => {
 beforeAll(async () => {
   db = await createDataSource(inject('databaseUrl')).initialize();
   await db.runMigrations();
-  const owners = new OwnerService(db, kora);
+  const owners = new OwnerService(db, new Providers(kora));
   const payments = new PaymentsService({
-    db, kora, webhookSecret: kora.secretKey, notifyOwner: async (n) => void notices.push(n),
+    db, providers: new Providers(kora), notifyOwner: async (n) => void notices.push(n),
   });
   app = await createApp(owners, payments);
   await app.listen(0, '127.0.0.1');
@@ -160,7 +161,9 @@ it('lists its payments, cancels one, and suggests a payee the owner then allows'
 });
 
 it('reads the balance and looks up an account name', async () => {
-  expect(await tool('check_balance')).toMatchObject({ currency: 'NGN', available: '10000000.00' });
+  expect(await tool('check_balance')).toMatchObject({
+    currency: 'NGN', balances: [{ provider: 'Kora', available: '10000000.00' }],
+  });
   expect(await tool('verify_payee', { bank_code: '033', account_number: '0000000000' })).toMatchObject({ found: true });
   expect(await tool('verify_payee', { bank_code: '011', account_number: '9999999999' })).toMatchObject({ found: false });
 });
@@ -220,7 +223,7 @@ it('gives the owner what the dashboard shows, and nothing from another owner', a
   expect(payments[0]).toMatchObject({ agent: expect.any(String), amount: expect.stringMatching(/^\d+\.\d{2}$/) });
   expect(await asOwner('GET', '/audit/integrity')).toEqual({ intact: true });
 
-  const stranger = (await new OwnerService(db, kora).createOwner('Someone Else', 'else@example.com')).token;
+  const stranger = (await new OwnerService(db, new Providers(kora)).createOwner('Someone Else', 'else@example.com')).token;
   const as = (path: string) => fetch(url + path, { headers: { authorization: `Bearer ${stranger}` } });
   expect((await as(`/agents/${agentId}`)).status).toBe(404);
   for (const path of ['/agents', '/payees', '/payee-requests', '/intents', '/ledger', '/approvals']) {

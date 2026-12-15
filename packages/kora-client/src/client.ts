@@ -1,5 +1,11 @@
-import { toMajor, toMinor } from './money';
-import type { KoraGateway, KoraStatus, Mode, PayoutLookup, PayoutRequest, PayoutResult } from './types';
+import {
+  toMajor, toMinor, type Mode, type PaymentProvider, type PayoutEvent, type PayoutLookup, type PayoutRequest, type PayoutResult,
+} from '@agent-wallet/provider';
+import { parseTransferEvent, SIGNATURE_HEADER, verifySignature } from './webhook';
+
+// Public source for every Kora detail here: docs/SOURCES.md
+
+type KoraStatus = 'processing' | 'success' | 'failed';
 
 const BASE_URL = 'https://api.korapay.com/merchant/api/v1';
 
@@ -29,7 +35,11 @@ export interface KoraClientOptions {
   fetch?: typeof fetch;
 }
 
-export class KoraClient implements KoraGateway {
+export class KoraClient implements PaymentProvider {
+  readonly id = 'kora';
+  readonly name = 'Kora';
+  readonly signatureHeader = SIGNATURE_HEADER;
+  readonly signsWebhooks = true;
   readonly mode: Mode;
   readonly #secretKey: string;
   readonly #timeoutMs: number;
@@ -104,6 +114,14 @@ export class KoraClient implements KoraGateway {
     const balance = reply.data[currency] as { available_balance?: unknown } | undefined;
     if (!reply.ok || !balance) throw new Error(`Kora returned no ${currency} balance: ${reply.message}`);
     return toMinor(balance.available_balance);
+  }
+
+  verifyWebhook(rawBody: string, signature: string | undefined): boolean {
+    return verifySignature(rawBody, signature, this.#secretKey);
+  }
+
+  parseWebhook(rawBody: string): PayoutEvent | null {
+    return parseTransferEvent(rawBody);
   }
 
   async #call(method: string, path: string, body?: unknown): Promise<Reply> {

@@ -2,6 +2,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { MockKora } from '@agent-wallet/kora-client/mock';
+import { Providers } from '@agent-wallet/provider';
 import { claimMode, createApp, createDataSource, OwnerService, PaymentsService } from '../src/index';
 import { loadConfig } from '../src/config';
 
@@ -11,9 +12,20 @@ const live = { DATABASE_URL, KORA_MODE: 'live', KORA_LIVE_SECRET_KEY: 'sk_live_x
 
 describe('settings', () => {
   it('match the mode to the command and the key', () => {
-    expect(loadConfig(test).kora.mode).toBe('test');
-    expect(loadConfig({ DATABASE_URL, KORA_MODE: 'mock' }).kora.mode).toBe('test');
-    expect(loadConfig(live, true).kora.mode).toBe('live');
+    expect(loadConfig(test).providers.mode).toBe('test');
+    expect(loadConfig({ DATABASE_URL, KORA_MODE: 'mock' }).providers.mode).toBe('test');
+    expect(loadConfig(live, true).providers.mode).toBe('live');
+  });
+
+  it('turn on each provider separately, with Kora first', () => {
+    const ids = (env: object) => loadConfig({ DATABASE_URL, ...env }).providers.all.map((p) => p.id);
+    const paystack = { PAYSTACK_MODE: 'sandbox', PAYSTACK_SECRET_KEY: 'sk_test_x' };
+    expect(ids(test)).toEqual(['kora']);
+    expect(ids({ ...test, PAYSTACK_SECRET_KEY: 'sk_test_x' })).toEqual(['kora']); // a key alone turns nothing on
+    expect(ids({ ...test, ...paystack })).toEqual(['kora', 'paystack']);
+    expect(ids({ KORA_MODE: 'off', ...paystack })).toEqual(['paystack']);
+    const flutterwave = { FLUTTERWAVE_MODE: 'sandbox', FLUTTERWAVE_SECRET_KEY: 'FLWSECK_TEST-x' };
+    expect(ids({ ...test, ...paystack, ...flutterwave })).toEqual(['kora', 'paystack', 'flutterwave']);
   });
 
   it.each([
@@ -22,6 +34,11 @@ describe('settings', () => {
     ['a live key in test mode', { ...test, KORA_SECRET_KEY: 'sk_live_x' }, false, 'sk_test_'],
     ['a test key in live mode', { ...live, KORA_LIVE_SECRET_KEY: 'sk_test_x' }, true, 'sk_live_'],
     ['a live key under the test name', { DATABASE_URL, KORA_MODE: 'live', KORA_SECRET_KEY: 'sk_live_x' }, true, 'sk_live_'],
+    ['Paystack in live mode', { ...live, PAYSTACK_MODE: 'sandbox', PAYSTACK_SECRET_KEY: 'sk_test_x' }, true, 'only works in test mode'],
+    ['a live Paystack key', { ...test, PAYSTACK_MODE: 'sandbox', PAYSTACK_SECRET_KEY: 'sk_live_x' }, false, 'sk_test_'],
+    ['Flutterwave in live mode', { ...live, FLUTTERWAVE_MODE: 'mock' }, true, 'only works in test mode'],
+    ['a live Flutterwave key', { ...test, FLUTTERWAVE_MODE: 'sandbox', FLUTTERWAVE_SECRET_KEY: 'FLWSECK-x' }, false, 'FLWSECK_TEST-'],
+    ['no provider at all', { DATABASE_URL, KORA_MODE: 'off' }, false, 'all off'],
     ['printed approval links in live mode', { ...live, APPROVAL_LINKS: 'console' }, true, 'not allowed in live mode'],
   ])('refuse %s', (_name, env, isLive, message) => {
     expect(() => loadConfig(env, isLive)).toThrow(message);
@@ -52,8 +69,8 @@ describe('a live wallet', () => {
     await claimMode(db, 'live');
     const kora = new MockKora(); // pretends to be live, and still sends nothing
     kora.mode = 'live';
-    owners = new OwnerService(db, kora);
-    app = await createApp(owners, new PaymentsService({ db, kora, webhookSecret: 'x', notifyOwner: async () => {} }));
+    owners = new OwnerService(db, new Providers(kora));
+    app = await createApp(owners, new PaymentsService({ db, providers: new Providers(kora), notifyOwner: async () => {} }));
     await app.listen(0, '127.0.0.1');
     url = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
   });

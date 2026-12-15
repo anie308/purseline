@@ -2,13 +2,15 @@ import { one, type Tx } from '../db';
 
 /**
  * The accounts each posting [debits, credits].
- * late_settle: Kora reports success after we had already released the hold.
+ * late_settle: the provider reports success after we had already released the hold.
+ * reverse: the money came back after it was paid, so it can be spent again.
  */
 const POSTINGS = {
   reserve: ['reserved', 'budget'],
   settle: ['spent', 'reserved'],
   release: ['budget', 'reserved'],
   late_settle: ['spent', 'budget'],
+  reverse: ['budget', 'spent'],
 } as const;
 
 export async function post(

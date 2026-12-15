@@ -1,4 +1,4 @@
-// The live dashboard gets its own port and only the live API's address, never a Kora key.
+// The live dashboard gets its own port and only the live API's address, never a provider's key.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 

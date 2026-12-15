@@ -1,6 +1,10 @@
 # Sources
 
-Every Kora detail in this repo and the public page it came from. Read on 2026-12-11.
+Every detail about a provider's API in this repo, and the public page it came from.
+
+## Kora
+
+Read on 2026-12-11.
 
 API reference: https://docs.korapay.com. Guides: https://developers.korapay.com/docs.
 
@@ -21,7 +25,7 @@ API reference: https://docs.korapay.com. Guides: https://developers.korapay.com/
 | Payouts can be limited to an IP address | [Whitelisting payout IPs](https://developers.korapay.com/docs/how-do-i-whitelist-payout-ip-addresses-on-the-merchant-dashboard) |
 | Test bank accounts (033, 035, 011) | [Testing your integration](https://developers.korapay.com/docs/testing-your-integration) |
 
-## Not documented, so check in the sandbox
+### Not documented, so check in the sandbox
 
 Run on 2026-12-15: a payout succeeded, a repeated reference was refused, and invalid accounts were refused up front.
 
@@ -30,3 +34,67 @@ Run on 2026-12-15: a payout succeeded, a repeated reference was refused, and inv
 - The wording for an account that does not exist. The sandbox says "We couldn't find this bank account", which is not in
   the docs.
 - A webhook event id. None is listed, so we recognise a replay by a digest of the body.
+
+## Paystack
+
+Read on 2026-12-15. Test mode only. "Spec" is [Paystack's OpenAPI file](https://github.com/PaystackOSS/openapi/blob/main/dist/paystack.yaml).
+
+| Detail | Public source |
+| --- | --- |
+| Base URL; bearer secret key; `POST /transfer` and its fields | [Transfers API](https://docs-v2.paystack.com/docs/api/transfer/) |
+| Amounts are whole kobo | [Transfers API](https://docs-v2.paystack.com/docs/api/transfer/) |
+| Reference: lower case letters, numbers, `-` and `_`, at least 16 | Spec, `TransferBase`, and [Single transfers](https://docs-v2.paystack.com/docs/transfers/single-transfers/) |
+| `POST /transferrecipient`; the same account returns the same recipient | Spec, Create Transfer Recipient |
+| `GET /transfer/verify/:reference`; the list of statuses | Spec, Verify Transfer and List Transfers |
+| `GET /bank/resolve` | Spec, Resolve Account Number |
+| `GET /balance` | Spec, Fetch Balance |
+| Refusals; "Transfer not found"; a reference that was already used | [Transfer errors](https://docs-v2.paystack.com/api/errors/transfer) |
+| A one-time code is needed unless confirmation is turned off | [Single transfers](https://docs-v2.paystack.com/docs/transfers/single-transfers/) |
+| `x-paystack-signature`: HMAC-SHA512 of the body | [Webhooks](https://docs-v2.paystack.com/docs/payments/webhooks/) |
+| `transfer.success`, `transfer.failed`, `transfer.reversed` | [Webhooks](https://docs-v2.paystack.com/docs/payments/webhooks/) |
+| Test transfers always succeed | [Single transfers](https://docs-v2.paystack.com/docs/transfers/single-transfers/) |
+| Test account 057, 1000000001 | [Make your first transfer](https://paystack.com/docs/v2/disbursements/get-started), seen in a search summary only |
+
+### Not documented, so check with a test key
+
+Nothing here has been run against Paystack yet. Run `pnpm sandbox-check paystack`.
+
+- The test key prefix. We require `sk_test_` and refuse everything else.
+- Which statuses are final. We treat only success, failed and reversed as final. The budget stays reserved for any other.
+- The fields in failed and reversed webhooks. Only the success one has a sample, so we expect the same shape.
+- HTTP status codes for errors. We match the documented messages, and treat anything unfamiliar as "unknown".
+- Newer docs mention a `Paystack-Signature` header that will replace `x-paystack-signature`. We do not support it yet.
+
+## Flutterwave
+
+Read on 2026-12-15. Version 3, test mode only. "Spec" is [Flutterwave's v3 OpenAPI file](https://developer.flutterwave.com/api/v3/openapi.json).
+We use v3 because it documents looking a transfer up by our own reference.
+
+| Detail | Public source |
+| --- | --- |
+| Base URL; bearer secret key; test keys contain `_TEST` | [Authentication](https://developer.flutterwave.com/docs/authentication) |
+| Secret test keys start with `FLWSECK_TEST-` | [Flutterwave's PHP library](https://github.com/Flutterwave/PHP) |
+| `POST /transfers` and its fields; the amount is a 32-bit integer | [Create a transfer](https://developer.flutterwave.com/api/transfers/create-a-transfer) |
+| Amounts are in naira; `NEW`, `PENDING`, `SUCCESSFUL` and `FAILED` | [Payouts](https://developer.flutterwave.com/docs/payout-outflow/introduction) |
+| `GET /transfers?reference=` | Spec, Get all transfers |
+| After a 503, look the reference up, and send again only if there is no record | [Payouts](https://developer.flutterwave.com/docs/payout-outflow/introduction), Handling Errors |
+| "amount is required"; a 400 can also mean the server's IP address is not allowed | [Payouts](https://developer.flutterwave.com/docs/payout-outflow/introduction), Handling Errors |
+| Requests time out after about 28 seconds | [Timeouts](https://developer.flutterwave.com/docs/error-timeouts) |
+| `POST /accounts/resolve` | Spec, and [Retrieve bank account name](https://developer.flutterwave.com/api/misc/resolve-account-transfer-details) |
+| `GET /balances/:currency` | [Balance by currency](https://developer.flutterwave.com/api/misc/get-balances-per-currency) |
+| `transfer.completed` for both success and failure | [Payouts](https://developer.flutterwave.com/docs/payout-outflow/introduction) |
+| `verif-hash` carries the secret hash itself; look a payment up before acting on a webhook | [Webhooks](https://developer.flutterwave.com/docs/webhooks) |
+| Test accounts 044, 0690000031 to 0690000041; test transfers stay pending unless the reference ends in `_PMCK`; `DU_1` makes it one minute | [Testing](https://developer.flutterwave.com/docs/testing) |
+
+### Not documented, so check with a test key
+
+Nothing here has been run against Flutterwave yet. Run `pnpm sandbox-check flutterwave`.
+
+- What `GET /transfers?reference=` returns when nothing matches. The docs say an "empty object". We accept an empty list as "no
+  record", and treat anything else as "unknown".
+- Whether the API really refuses kobo. The field is an integer, so we refuse them first.
+- The wording for a used reference, too little money or a bad account. Except for a missing field, we treat every refusal as
+  "unknown" and look the payment up.
+- Any limit on the length of a reference.
+- Money coming back after a successful transfer. No event or status for it is documented.
+- When v3 will stop working. We found no date. Version 4 exists, with a different way to sign in.

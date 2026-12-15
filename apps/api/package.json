@@ -16,8 +16,11 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@agent-wallet/flutterwave-client": "workspace:*",
     "@agent-wallet/kora-client": "workspace:*",
+    "@agent-wallet/paystack-client": "workspace:*",
     "@agent-wallet/policy-engine": "workspace:*",
+    "@agent-wallet/provider": "workspace:*",
     "@nestjs/common": "~12.6.3",
     "@nestjs/core": "~12.6.3",
     "@nestjs/platform-express": "~12.6.3",

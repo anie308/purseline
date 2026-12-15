@@ -29,12 +29,21 @@ importers:
 
   apps/api:
     dependencies:
+      '@agent-wallet/flutterwave-client':
+        specifier: workspace:*
+        version: link:../../packages/flutterwave-client
       '@agent-wallet/kora-client':
         specifier: workspace:*
         version: link:../../packages/kora-client
+      '@agent-wallet/paystack-client':
+        specifier: workspace:*
+        version: link:../../packages/paystack-client
       '@agent-wallet/policy-engine':
         specifier: workspace:*
         version: link:../../packages/policy-engine
+      '@agent-wallet/provider':
+        specifier: workspace:*
+        version: link:../../packages/provider
       '@nestjs/common':
         specifier: ~12.6.3
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -110,6 +119,9 @@ importers:
       '@agent-wallet/kora-client':
         specifier: workspace:*
         version: link:../../packages/kora-client
+      '@agent-wallet/provider':
+        specifier: workspace:*
+        version: link:../../packages/provider
 
   apps/mcp-server:
     dependencies:
@@ -126,6 +138,9 @@ importers:
       '@agent-wallet/kora-client':
         specifier: workspace:*
         version: link:../../packages/kora-client
+      '@agent-wallet/provider':
+        specifier: workspace:*
+        version: link:../../packages/provider
 
   apps/site:
     dependencies:
@@ -164,9 +179,27 @@ importers:
         specifier: ^8.4.3
         version: 8.4.3(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)
 
-  packages/kora-client: {}
+  packages/flutterwave-client:
+    dependencies:
+      '@agent-wallet/provider':
+        specifier: workspace:*
+        version: link:../provider
+
+  packages/kora-client:
+    dependencies:
+      '@agent-wallet/provider':
+        specifier: workspace:*
+        version: link:../provider
+
+  packages/paystack-client:
+    dependencies:
+      '@agent-wallet/provider':
+        specifier: workspace:*
+        version: link:../provider
 
   packages/policy-engine: {}
+
+  packages/provider: {}
 
 packages:
 

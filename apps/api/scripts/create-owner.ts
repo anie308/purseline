@@ -15,9 +15,9 @@ const config = loadConfig(process.env, live);
 const db = await createDataSource(config.DATABASE_URL).initialize();
 try {
   await db.runMigrations();
-  await claimMode(db, config.kora.mode);
-  const { token } = await new OwnerService(db, config.kora).createOwner(name.trim(), email!);
-  console.log(`Owner token (${config.kora.mode} mode): ${token}\n\nSave it now. It is not shown again.`);
+  await claimMode(db, config.providers.mode);
+  const { token } = await new OwnerService(db, config.providers).createOwner(name.trim(), email!);
+  console.log(`Owner token (${config.providers.mode} mode): ${token}\n\nSave it now. It is not shown again.`);
 } finally {
   await db.destroy();
 }

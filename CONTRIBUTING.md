@@ -1,6 +1,6 @@
 # Contributing to AskOga
 
-Hi, I'm Aniebietabasi. I built AskOga so an AI agent can make payments without holding the owner's Kora key. Thank you for
+Hi, I'm Aniebietabasi. I built AskOga so an AI agent can make payments without holding the owner's secret key. Thank you for
 taking a look. Fixes, tests, docs and questions are all welcome, and you don't need to be a payments person to help.
 
 If it's your first time here, run it with the [README](README.md), then read [how it works](docs/ARCHITECTURE.md). If a step
@@ -8,6 +8,8 @@ in the setup confused you, please tell me. That is useful too.
 
 ## Where help is needed
 
+- **Another African fintech.** Each one is a small package like [packages/paystack-client](packages/paystack-client). Please open an
+  issue first.
 - **Approvals on WhatsApp.** Owners can only approve from the dashboard or a link for now.
 - **Trying it with your own agent.** Connect it, try to get past the limits, and tell me what happened.
 - **Setup on Mac and Linux.** I built this on Windows.
@@ -19,12 +21,12 @@ you spend your time.
 
 ## Rules I can't bend
 
-1. **Public information only.** Every Kora detail needs a link to a public page in [docs/SOURCES.md](docs/SOURCES.md). If you
-   work at Kora or used to, please don't add anything you only know from there.
+1. **Public information only.** Every detail about a fintech's API needs a link to a public page in [docs/SOURCES.md](docs/SOURCES.md).
+   If you work at one or used to, please don't add anything you only know from there.
 2. **Test and live stay apart.** Test mode is the default, and nothing should make it easier to reach live mode by mistake. Please
-   use the mock or a Kora test key while you work, never a live one.
+   use the mock or a test key while you work, never a live one.
 3. **No secrets or real people.** No keys, tokens, real customers or real account numbers, including in tests and screenshots.
-4. **The agent never gets around the policy engine.** Every payment goes through it, and an agent never sees a Kora key.
+4. **The agent never gets around the policy engine.** Every payment goes through it, and an agent never sees a secret key.
 5. **Money is whole kobo.** Use `bigint`, never decimals.
 
 ## Sending a change

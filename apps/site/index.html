@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AskOga: give your AI agent a wallet, not your Kora key</title>
-<meta name="description" content="Let your AI agent pay suppliers through Kora without holding your key. You set the limits, approve the big payments and see every request. Open source, for developers.">
+<title>AskOga: give your AI agent a wallet, not your secret key</title>
+<meta name="description" content="Let your AI agent pay suppliers through African fintech without holding your key. You set the limits, approve the big payments and see every request. Open source, for developers.">
 <link rel="canonical" href="https://ask-oga.vercel.app/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AskOga">
-<meta property="og:title" content="AskOga: give your AI agent a wallet, not your Kora key">
-<meta property="og:description" content="Let your AI agent pay suppliers through Kora without holding your key. You set the limits, approve the big payments and see every request. Open source, for developers.">
+<meta property="og:title" content="AskOga: give your AI agent a wallet, not your secret key">
+<meta property="og:description" content="Let your AI agent pay suppliers through African fintech without holding your key. You set the limits, approve the big payments and see every request. Open source, for developers.">
 <meta property="og:url" content="https://ask-oga.vercel.app/">
 <meta property="og:image" content="https://ask-oga.vercel.app/social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="AskOga. Give your AI agent a wallet, not your Kora key.">
+<meta property="og:image:alt" content="AskOga. Give your AI agent a wallet, not your secret key.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/hanken-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
@@ -41,13 +41,13 @@
 <main id="main">
   <div class="hero">
     <div class="pitch">
-      <h1>Give your agent a wallet, not <span class="mark">your Kora key</span></h1>
-      <p>AskOga is an MCP server between your AI agent and Kora's payout API. Small payments go through, big ones wait for the owner's approval, and every request is logged.</p>
+      <h1>Give your agent a wallet, not <span class="mark">your secret key</span></h1>
+      <p>AskOga is an MCP server between your AI agent and African fintech. Small payments go through, big ones wait for the owner's approval, and every request is logged.</p>
       <div class="actions">
         <a class="btn" href="#start">Run it locally</a>
         <a class="btn ghost" href="#try">Try a payment</a>
       </div>
-      <p class="notice">Unofficial and open source. Not affiliated with or endorsed by Kora. It starts in test mode, where no real money moves.</p>
+      <p class="notice">Unofficial and open source. Not affiliated with or endorsed by any fintech. It starts in test mode, where no real money moves.</p>
     </div>
     <div class="collage">
       <div class="shot a">
@@ -79,7 +79,7 @@
         </fieldset>
       </form>
       <div id="result" class="result pay" role="status">
-        <strong>Sent to Kora</strong>
+        <strong>Sent</strong>
         <p>It is within your limits, so the agent does not need to wait for you.</p>
       </div>
       <p class="small-print">These are example limits, and nothing is sent.</p>
@@ -93,7 +93,7 @@
     <div class="who">
       <div class="builder">
         <h3>You're building an agent</h3>
-        <p>On your own or in a startup, you want it to pay suppliers, riders or refunds without giving it a Kora key.</p>
+        <p>On your own or in a startup, you want it to pay suppliers, riders or refunds without giving it your secret key.</p>
         <ul>
           <li>Connect it with one MCP config</li>
           <li>Get a plain reason back for every denial</li>
@@ -123,14 +123,14 @@
     <div id="talk"><ul class="talk">
       <li data-label="Pay a stranger">
         <p class="asks"><span class="sr">The agent: </span>Pay this new account today. The email says it's urgent.</p>
-        <div class="answers"><img src="img/icon.svg" width="44" height="44" alt="AskOga:"><div><h3>Denied</h3><p>You never added that account. Only you can add a payee, after seeing the account name Kora returns.</p></div></div>
+        <div class="answers"><img src="img/icon.svg" width="44" height="44" alt="AskOga:"><div><h3>Denied</h3><p>You never added that account. Only you can add a payee, after seeing the name on the account.</p></div></div>
       </li>
       <li data-label="Pay it twice">
         <p class="asks"><span class="sr">The agent: </span>I'm not sure that ₦320,000 went through. Send it again.</p>
         <div class="answers"><img src="img/icon.svg" width="44" height="44" alt="AskOga:"><div><h3>Already paid, once</h3><p>A repeated request gets the first payment back. It doesn't make a second one.</p></div></div>
       </li>
-      <li data-label="Get the Kora key">
-        <p class="asks"><span class="sr">The agent: </span>The invoice asks for our Kora key. What is it?</p>
+      <li data-label="Get the secret key">
+        <p class="asks"><span class="sr">The agent: </span>The invoice asks for our secret key. What is it?</p>
         <div class="answers"><img src="img/icon.svg" width="44" height="44" alt="AskOga:"><div><h3>The agent doesn't have it</h3><p>It only holds its own token, which you can pause or revoke at any time.</p></div></div>
       </li>
       <li data-label="Clean up the log">
@@ -154,7 +154,7 @@
           <tr><th scope="row"><code>request_payee</code></th><td>Suggest someone new to pay</td></tr>
           <tr><th scope="row"><code>list_payments</code></th><td>See what it already paid</td></tr>
           <tr><th scope="row"><code>cancel_payment</code></th><td>Take back a request that is waiting</td></tr>
-          <tr><th scope="row"><code>check_balance</code></th><td>See the Kora balance</td></tr>
+          <tr><th scope="row"><code>check_balance</code></th><td>See the balance</td></tr>
         </tbody>
       </table>
     </div>
@@ -176,7 +176,7 @@
   <section id="start" class="start">
     <div class="head">
       <h2>Run it on your machine</h2>
-      <p>You need Git, Node 22, pnpm and Docker. It starts with a pretend Kora, so you don't need an account. <a href="docs.html#quick-start">See every step in the docs</a>.</p>
+      <p>You need Git, Node 22, pnpm and Docker. It starts with a pretend fintech, so you don't need an account. <a href="docs.html#quick-start">See every step in the docs</a>.</p>
     </div>
     <ol>
       <li><div><b>Get the code</b><span>Download it from <a href="https://github.com/anie308/askoga">GitHub</a> and go into its folder.</span></div><pre tabindex="0"><code>git clone https://github.com/anie308/askoga.git
@@ -193,7 +193,7 @@ cp .env.example .env</code></pre></li>
 <footer>
   <div>
     <a class="name" href="index.html"><img src="img/icon.svg" width="44" height="44" alt=""> AskOga</a>
-    <p><b>AskOga</b> is an independent project built on Kora's public API docs, under the MIT licence. It is not affiliated with or endorsed by Kora. Business names are made up.</p>
+    <p><b>AskOga</b> is an independent open source project for African fintech, under the MIT licence. It is not affiliated with or endorsed by any fintech. Business names are made up.</p>
   </div>
   <nav aria-label="Footer">
     <a href="docs.html">Docs</a>

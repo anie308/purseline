@@ -1,4 +1,4 @@
-import { toMinor } from '@agent-wallet/kora-client';
+import { toMinor } from '@agent-wallet/provider';
 import { z } from 'zod';
 import { UserError } from '../errors';
 

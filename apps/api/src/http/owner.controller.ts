@@ -9,6 +9,7 @@ import { presentLimits } from './limits';
 
 const name = z.string().trim().min(1).max(100);
 const Id = z.uuid();
+const providerId = z.string().min(1).max(50);
 const PolicyBody = z.object({
   currency,
   per_payment_cap: money,
@@ -81,19 +82,33 @@ export class OwnerController {
     return { version };
   }
 
+  /** The payment providers this wallet can use. The first is the default. */
+  @Get('providers')
+  providers() {
+    return this.owners.listProviders();
+  }
+
   @Get('payees')
   payees(@CallerId() ownerId: string) {
     return this.owners.listPayees(ownerId);
   }
 
-  /** Returns the account name from Kora. The payee cannot be paid until the owner allows it. */
+  /** Returns the account name from the provider. The payee cannot be paid until the owner allows it. */
   @Post('payees')
   async addPayee(@CallerId() ownerId: string, @Body() body: unknown) {
-    const p = parse(account.extend({ name, currency }), body);
+    const p = parse(account.extend({ name, currency, provider: providerId.optional() }), body);
     const added = await this.owners.addPayee(ownerId, {
-      name: p.name, bankCode: p.bank_code, accountNumber: p.account_number, currency: p.currency,
+      name: p.name, bankCode: p.bank_code, accountNumber: p.account_number, currency: p.currency, provider: p.provider,
     });
-    return { id: added.id, verified_name: added.verifiedName, allowlisted: false };
+    return { id: added.id, verified_name: added.verifiedName, provider_name: added.provider, allowlisted: false };
+  }
+
+  /** Agents cannot pay this account again until the owner allows it. */
+  @Put('payees/:id/provider')
+  async setPayeeProvider(@CallerId() ownerId: string, @Param('id') id: string, @Body() body: unknown) {
+    const { provider } = parse(z.object({ provider: providerId }), body);
+    const changed = await this.owners.setPayeeProvider(ownerId, parse(Id, id), provider);
+    return { verified_name: changed.verifiedName, provider_name: changed.provider, allowlisted: false };
   }
 
   @Patch('payees/:id')

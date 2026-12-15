@@ -41,12 +41,12 @@ export default async function OwnerLayout({ children }: { children: ReactNode })
               <Icon name="exit" /> Sign out
             </button>
           </form>
-          <p className="mt-3 px-3 text-xs">Unofficial. Not affiliated with Kora.</p>
+          <p className="mt-3 px-3 text-xs">Unofficial. Not affiliated with any fintech.</p>
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl min-w-0 px-4 py-7 sm:px-8 md:py-10 lg:px-12">
         {children}
-        <p className="text-muted mt-10 text-xs md:hidden">Unofficial. Not affiliated with Kora.</p>
+        <p className="text-muted mt-10 text-xs md:hidden">Unofficial. Not affiliated with any fintech.</p>
       </main>
     </div>
     </>

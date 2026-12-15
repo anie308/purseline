@@ -7,7 +7,7 @@ import { ModeBar } from '@/ui/mode';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
-const NOTICE = "Unofficial. Built on Kora's public API, not affiliated with or endorsed by Kora.";
+const NOTICE = "Unofficial. Open source, not affiliated with or endorsed by any fintech.";
 
 export default async function Login() {
   const mode = await walletMode();

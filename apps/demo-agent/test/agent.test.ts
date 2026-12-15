@@ -7,6 +7,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { afterAll, beforeAll, expect, inject, it } from 'vitest';
 import { createApp, createDataSource, OwnerService, PaymentsService } from '@agent-wallet/api';
 import { MockKora } from '@agent-wallet/kora-client/mock';
+import { Providers } from '@agent-wallet/provider';
 import { runAgent, type Step } from '../src/agent';
 import { FAKE_INVOICE } from '../src/world';
 
@@ -33,8 +34,8 @@ const asOwner = async (method: string, path: string, body?: unknown): Promise<an
 beforeAll(async () => {
   db = await createDataSource(inject('databaseUrl')).initialize();
   await db.runMigrations();
-  const owners = new OwnerService(db, kora);
-  payments = new PaymentsService({ db, kora, webhookSecret: kora.secretKey, notifyOwner: async () => {} });
+  const owners = new OwnerService(db, new Providers(kora));
+  payments = new PaymentsService({ db, providers: new Providers(kora), notifyOwner: async () => {} });
   app = await createApp(owners, payments);
   await app.listen(0, '127.0.0.1');
   url = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;

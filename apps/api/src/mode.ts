@@ -1,4 +1,4 @@
-import type { Mode } from '@agent-wallet/kora-client';
+import type { Mode } from '@agent-wallet/provider';
 import type { DataSource } from 'typeorm';
 import { one } from './db';
 

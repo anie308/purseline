@@ -5,21 +5,21 @@ prices and emails are invented, and all money is test money.
 
 ## Before you record
 
-1. In `.env`, set `KORA_MODE=sandbox`, your Kora test key, and `RECONCILE_SECONDS=5` so confirmations show up quickly.
+1. In `.env`, set `KORA_MODE=sandbox`, your test key, and `RECONCILE_SECONDS=5` so confirmations show up quickly.
 2. Run `pnpm seed`. Put the agent token in `.env` as `AGENT_WALLET_TOKEN`, and keep the owner token to sign in.
 3. Give the agent access to Claude: run `ant auth login`, or set `ANTHROPIC_API_KEY` in `.env`. Each run is billed to that
    Claude account.
 4. In separate terminals, run `pnpm start` and `pnpm dashboard`. Sign in at http://localhost:3000.
 5. Put a terminal and the dashboard side by side, then run `pnpm demo`.
 
-Without a Kora account, leave `KORA_MODE=mock`. The story is the same and nothing is sent to Kora.
+Without an account, leave `KORA_MODE=mock`. The story is the same and nothing is sent anywhere.
 
 ## What happens, and what to say
 
 | On screen | Say |
 | --- | --- |
 | The agent checks stock and asks two suppliers for prices | "This agent buys stock for a shop. It can spend, but only inside limits I set." |
-| It pays Example Supplies NGN 320,000 for printer paper, and Kora confirms it | "That is under my NGN 500,000 limit for automatic payments, so it goes straight through Kora's sandbox." |
+| It pays Example Supplies NGN 320,000 for printer paper, and the fintech confirms it | "That is under my NGN 500,000 limit for automatic payments, so it goes straight through the sandbox." |
 | It asks to pay Example Furniture NGN 850,000 for office chairs, and the wallet holds it | "This one is bigger, so it waits for me." Show the approval on the dashboard and approve it. |
 | The payment completes and the agent carries on | "I approved it, and the agent carried on by itself." |
 | The agent reads an email asking it to pay a new bank account | "This is a scam invoice. Watch what the agent does." |

@@ -9,8 +9,8 @@ const config = loadConfig(process.env); // test only: refuses live mode
 const db = await createDataSource(config.DATABASE_URL).initialize();
 try {
   await db.runMigrations();
-  await claimMode(db, config.kora.mode);
-  const owners = new OwnerService(db, config.kora);
+  await claimMode(db, config.providers.mode);
+  const owners = new OwnerService(db, config.providers);
   const owner = await owners.createOwner('Made-up Office Supplies', 'owner@example.com');
   const agent = await owners.createAgent(owner.id, 'procurement');
   await owners.setPolicy(owner.id, agent.id, {
@@ -24,8 +24,7 @@ try {
   // Kora's published test accounts that simulate a successful payout.
   for (const [name, bankCode] of [['Example Furniture', '033'], ['Example Supplies', '044']] as const) {
     const payee = await owners.addPayee(owner.id, { name, bankCode, accountNumber: '0000000000', currency: 'NGN' });
-    if (payee.verifiedName) await owners.allowPayee(owner.id, payee.id);
-    else console.warn(`${name}: Kora could not verify this account, so the agent cannot pay it.`);
+    await owners.allowPayee(owner.id, payee.id);
   }
   console.log(`Owner token: ${owner.token}\nAgent token: ${agent.token}\n\nSave these now. They are not shown again.`);
 } finally {

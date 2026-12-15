@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Header, Headers, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
-import type { Mode } from '@agent-wallet/kora-client';
 import { formatMoney } from '@agent-wallet/policy-engine';
+import type { Mode } from '@agent-wallet/provider';
 import { z } from 'zod';
 import { UserError } from '../errors';
 import { PaymentsService } from '../payments/payments';
@@ -16,7 +16,7 @@ const BANDS: Record<Mode, string> = {
 const LOGO =
   '<svg width="32" height="32" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><circle cx="24" cy="30" r="12" fill="none" stroke="currentColor" stroke-width="7"/><path fill="#ffc61a" d="M9.5 21.5C9 12 13 5.5 20 4.5c7-1 10 2.5 15 2 6-.6 9.5 4 8.5 8.5-.8 3.6-3.5 5-6 5.5C29 15.5 18 16 9.5 21.5Z"/><path fill="none" stroke="#ffc61a" stroke-width="3.5" stroke-linecap="round" d="M8 25.5C16 18.5 30 17 40 23" /></svg>';
 
-/** Routes with no login. Each one checks its own proof: a one-time token or Kora's signature. */
+/** Routes with no login. Each one checks its own proof: a one-time token or the provider's signature. */
 @Controller()
 export class PublicController {
   constructor(@Inject(PaymentsService) private readonly payments: PaymentsService) {}
@@ -74,11 +74,19 @@ export class PublicController {
     }
   }
 
-  /** Kora retries anything other than a 200, so this must not return Nest's default 201. */
-  @Post('webhooks/kora')
+  /** Providers retry anything other than a 200, so this must not return Nest's default 201. */
+  @Post('webhooks/:provider')
   @HttpCode(200)
-  async kora(@Req() request: { rawBody?: Buffer }, @Headers('x-korapay-signature') signature?: string) {
-    return { result: await this.payments.handleKoraWebhook(request.rawBody?.toString('utf8') ?? '', signature) };
+  async webhook(
+    @Param('provider') provider: string,
+    @Req() request: { rawBody?: Buffer },
+    @Headers() headers: Record<string, unknown>,
+  ) {
+    const header = (name: string) => {
+      const value = headers[name];
+      return typeof value === 'string' ? value : undefined;
+    };
+    return { result: await this.payments.handleWebhook(provider, request.rawBody?.toString('utf8') ?? '', header) };
   }
 }
 

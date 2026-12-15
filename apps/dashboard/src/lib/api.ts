@@ -85,6 +85,11 @@ export interface Approval {
   purpose: string;
   expires_at: string;
 }
+/** A company that sends the money. The first in the list is the default. */
+export interface Provider {
+  id: string;
+  name: string;
+}
 export interface Payee {
   id: string;
   name: string;
@@ -92,6 +97,7 @@ export interface Payee {
   account_number: string;
   verified_name: string | null;
   allowlisted: boolean;
+  provider: string;
 }
 /** An account an agent wants to pay. */
 export interface PayeeRequest {
@@ -101,6 +107,7 @@ export interface PayeeRequest {
   bank_code: string;
   account_number: string;
   verified_name: string;
+  provider: string;
   reason: string;
   /** The owner already has a payee with this name at another account. */
   name_in_use: boolean;

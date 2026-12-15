@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { KoraClient, parseTransferEvent, signData, toMajor, toMinor, verifySignature, type PayoutRequest } from '../src/index';
+import type { PayoutRequest } from '@agent-wallet/provider';
+import { KoraClient, parseTransferEvent, signData, verifySignature } from '../src/index';
 
 const request: PayoutRequest = {
   reference: 'aw-12345',
@@ -7,6 +8,7 @@ const request: PayoutRequest = {
   currency: 'NGN',
   bankCode: '033',
   accountNumber: '0000000000',
+  accountName: 'OBI FOODS LTD',
   narration: 'Office chairs',
   customer: { name: 'Obi Foods', email: 'owner@example.com' },
 };
@@ -100,16 +102,6 @@ it('reads the balance in kobo', async () => {
   expect(await kora.availableBalance('NGN')).toBe(40_030_090n);
 });
 
-describe('money', () => {
-  it.each([[0, 0n], [150.99, 15_099n], ['100.00', 10_000n], [0.1, 10n], ['1.5', 150n]])('%s', (major, minor) => {
-    expect(toMinor(major)).toBe(minor);
-  });
-  it.each(['1.234', '-1', 'abc', '', null, undefined, NaN])('rejects %s', (bad) => {
-    expect(() => toMinor(bad)).toThrow(RangeError);
-  });
-  it('round-trips', () => expect(toMinor(toMajor(123_456_789n))).toBe(123_456_789n));
-});
-
 describe('webhooks', () => {
   const data = { fee: 15, amount: 150.99, status: 'success', currency: 'NGN', reference: 'Z78EYMAUBQ5' };
   const rawBody = JSON.stringify({ event: 'transfer.success', data });
@@ -127,7 +119,7 @@ describe('webhooks', () => {
 
   it('parses a payout event', () => {
     expect(parseTransferEvent(rawBody)).toEqual({
-      event: 'transfer.success', reference: 'Z78EYMAUBQ5', amount: 15_099n, currency: 'NGN',
+      status: 'success', reference: 'Z78EYMAUBQ5', amount: 15_099n, currency: 'NGN',
     });
   });
   it('ignores other events', () => expect(parseTransferEvent('{"event":"charge.success","data":{}}')).toBeNull());

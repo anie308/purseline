@@ -1,24 +1,25 @@
-# AskOga: an agent wallet for Kora (unofficial)
+# AskOga: an agent wallet for African fintech
 
 "Oga" is Nigerian Pidgin for boss. For the big payments, the agent has to ask. The code still uses the working name
 `agent-wallet` for packages and settings.
 
-Let AI agents spend money through Kora's public API, inside limits a human sets and can audit.
+Let AI agents spend money through African fintech, inside limits a human sets and can audit.
 
-> **Not affiliated with or endorsed by Kora.** Built independently on Kora's public API docs. It starts in
+> **Unofficial. Not affiliated with or endorsed by any fintech.** Built independently on public API docs. It starts in
 > test mode, where no real money moves. [Live mode](#live-mode) is separate and has not been tried with real money.
 
 ## Status
 
 Built: the policy engine, payments, approvals, ledger, audit log, webhooks and reconciliation, the HTTP API, the MCP
-server with eight tools, the owner dashboard, and a demo agent.
+server with eight tools, the owner dashboard, a demo agent, and three fintechs you can connect. Two of them work in test mode
+only, and have been tested against pretend versions, not their real test modes yet.
 
 Not built yet: WhatsApp messages.
 
 ## Run it
 
 You need [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org) 22 or newer, pnpm (`npm install -g pnpm`) and
-[Docker Desktop](https://www.docker.com/products/docker-desktop/), open and running. You don't need a Kora account.
+[Docker Desktop](https://www.docker.com/products/docker-desktop/), open and running. You don't need a fintech account.
 
 1. Get the code. Run everything after this from the `askoga` folder.
 
@@ -72,24 +73,39 @@ Then connect an agent. For any MCP client that starts local servers:
 }
 ```
 
-To use Kora's sandbox, set `KORA_MODE=sandbox` and your test key in `.env`. `pnpm sandbox-check` tests this project's
-assumptions about the API and sends one NGN 1,000 test payout.
+## Connect a fintech
+
+Put a test secret key in `.env`. Use as many as you like, and set the others to `off`. The first one that is on is the default.
+
+| Settings | Check it, with one NGN 1,000 test payout |
+| --- | --- |
+| `KORA_MODE=sandbox`, `KORA_SECRET_KEY` | `pnpm sandbox-check kora` |
+| `PAYSTACK_MODE=sandbox`, `PAYSTACK_SECRET_KEY` | `pnpm sandbox-check paystack` |
+| `FLUTTERWAVE_MODE=sandbox`, `FLUTTERWAVE_SECRET_KEY` | `pnpm sandbox-check flutterwave` |
+
+Each payee is paid through the one you choose on the Payees page. All of them share the agent's one budget. AskOga never
+switches by itself, because trying a second one after the first goes quiet could pay someone twice.
+
+- **With `PAYSTACK_MODE`,** turn off transfer confirmation in its dashboard, or every payment waits for a one-time code. To hear
+  about money that comes back after it was paid, set its webhook to `/webhooks/paystack` on your server.
+- **With `FLUTTERWAVE_MODE`,** allow transfers by API and your server's IP address in its dashboard first. It takes whole naira
+  only, and a test payment takes about a minute to finish.
 
 ## Live mode
 
-Live mode moves **real money**. It is tested against a pretend Kora only, so nobody has proved it with a real payout yet. Try
-everything in the sandbox first, then start with very small limits and one payee you know.
+Live mode moves **real money**. It is tested against a pretend fintech only, so nobody has proved it with a real payout yet. Try
+everything in the sandbox first, then start with very small limits and one payee you know. Live mode works with `KORA_MODE` only for now.
 
 | | Test | Live |
 | --- | --- | --- |
 | Settings file | `.env` | `.env.live` |
-| Kora key | `KORA_SECRET_KEY`, `sk_test_` only | `KORA_LIVE_SECRET_KEY`, `sk_live_` only |
+| Secret key | `KORA_SECRET_KEY`, `sk_test_` only | `KORA_LIVE_SECRET_KEY`, `sk_live_` only |
 | Database | Its own | Its own. One used for test is refused, and the other way round |
 | Tokens | `awo_test_`, `awt_test_` | `awo_live_`, `awt_live_` |
 | API and dashboard | Ports 4000 and 3000 | Ports 4001 and 3001 |
 | Start it | `pnpm start`, `pnpm dashboard` | `pnpm start:live`, `pnpm dashboard:live` |
 
-1. Meet Kora's [requirements for live mode](https://developers.korapay.com/docs/test-live-modes) and get your live key.
+1. Meet your fintech's [requirements for live mode](https://developers.korapay.com/docs/test-live-modes) and get your live key.
 2. Create an empty database, copy `.env.live.example` to `.env.live`, and fill in both.
 3. Create your business. This prints a live owner token once.
 
@@ -104,7 +120,7 @@ everything in the sandbox first, then start with very small limits and one payee
    `askoga-live`, so you can see which one the agent is using.
 
 Both run on your own machine and only answer to it. Before putting either on a server, read the
-[known limits](docs/ARCHITECTURE.md#known-limits). Kora can also
+[known limits](docs/ARCHITECTURE.md#known-limits). It can also
 [limit payouts to your server's IP address](https://developers.korapay.com/docs/how-do-i-whitelist-payout-ip-addresses-on-the-merchant-dashboard).
 
 ## Demo agent
@@ -131,7 +147,7 @@ for the 3D logo. The 3D code loads only when that section is near. With reduced 
 
 ## Tests
 
-`pnpm test` starts its own throwaway Postgres and sends nothing to Kora or Claude. If Postgres is not found, set `PG_BIN` to its
+`pnpm test` starts its own throwaway Postgres and sends nothing to a fintech or Claude. If Postgres is not found, set `PG_BIN` to its
 `bin` folder, or `TEST_DATABASE_URL` to an empty database.
 
 ## Contributing
@@ -142,4 +158,4 @@ Help is welcome. Please read [the note for contributors](CONTRIBUTING.md) first.
 
 - [Architecture](docs/ARCHITECTURE.md): how it works and why
 - [Recording the demo](docs/DEMO.md): setup and script
-- [Sources](docs/SOURCES.md): the public page behind every Kora detail
+- [Sources](docs/SOURCES.md): the public page behind every API detail

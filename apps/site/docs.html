@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://ask-oga.vercel.app/social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="AskOga. Give your AI agent a wallet, not your Kora key.">
+<meta property="og:image:alt" content="AskOga. Give your AI agent a wallet, not your secret key.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/hanken-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
@@ -38,7 +38,7 @@
 <div class="doc">
   <div class="text intro">
     <h1>Docs</h1>
-    <p class="lead">AskOga sits between an AI agent and Kora's payout API. The agent asks to pay. AskOga pays, asks you, or says no, based on limits you set.</p>
+    <p class="lead">AskOga sits between an AI agent and African fintech. The agent asks to pay. AskOga pays, asks you, or says no, based on limits you set.</p>
     <p class="box">AskOga starts in <b>test mode</b>, where no real money moves. <a href="#live">Live mode</a> has its own key, database, tokens and commands, so you can't end up in it by accident.</p>
   </div>
 
@@ -51,7 +51,7 @@
     <a href="#approvals">Approvals</a>
     <a href="#statuses">Payment statuses</a>
     <a href="#refusals">Why a payment is denied</a>
-    <a href="#sandbox">Kora's sandbox</a>
+    <a href="#sandbox">Connect your fintech</a>
     <a href="#live">Live mode</a>
     <a href="#settings">Settings</a>
     <a href="#api">HTTP API</a>
@@ -61,7 +61,7 @@
 
   <div class="text">
     <h2 id="quick-start">Quick start</h2>
-    <p>This takes you from nothing to a working AskOga on your own computer. It starts with a pretend Kora, so you don't need an account.</p>
+    <p>This takes you from nothing to a working AskOga on your own computer. It starts with a pretend fintech, so you don't need an account.</p>
     <h3>Before you start</h3>
     <p>Install these first:</p>
     <ul>
@@ -124,7 +124,7 @@ cd askoga</code></pre>
         <tr><th scope="row"><code>request_payee</code></th><td><code>name</code>, <code>bank_code</code>, <code>account_number</code>, <code>reason</code></td><td>Whether you allowed it, refused it or have not answered. Sending it again checks</td></tr>
         <tr><th scope="row"><code>list_payments</code></th><td><code>limit</code>, or nothing for 20</td><td>Its own latest payments, so it doesn't pay twice after a restart</td></tr>
         <tr><th scope="row"><code>cancel_payment</code></th><td><code>payment_id</code></td><td>Takes back a payment you have not answered yet. One already sent can't be cancelled</td></tr>
-        <tr><th scope="row"><code>check_balance</code></th><td><code>currency</code>, or nothing for NGN</td><td>The available Kora balance</td></tr>
+        <tr><th scope="row"><code>check_balance</code></th><td><code>currency</code>, or nothing for NGN</td><td>The available balance with each fintech you connected</td></tr>
       </tbody>
     </table>
     <ul>
@@ -144,17 +144,18 @@ cd askoga</code></pre>
         <tr><td><b>Payment requests per hour</b></td><td>How often it can ask. Denied requests count too</td></tr>
       </tbody>
     </table>
-    <p>Money counts against a budget as soon as it is set aside for a payment, and comes back if the payment fails. Kora's fees are not counted.</p>
+    <p>Money counts against a budget as soon as it is set aside for a payment, and comes back if the payment fails or the money is returned. Your fintech's fees are not counted.</p>
     <p>You can also <b>pause</b> an agent and resume it later, or <b>revoke</b> it for good.</p>
 
     <h2 id="payees">Payees</h2>
     <p>An agent can only pay accounts that you allow. It can suggest one, but it can't pay it until you say yes.</p>
     <ol>
       <li>On the Payees page, enter a name, bank code and account number.</li>
-      <li>AskOga asks Kora who owns the account and shows you the name.</li>
+      <li>AskOga asks your fintech who owns the account and shows you the name.</li>
       <li>If the name is right, press <b>Allow</b>.</li>
     </ol>
-    <p>When an agent suggests a payee, it shows at the top of the same page with the account name from Kora and the agent's reason. AskOga warns you if you already have a payee with that name at another account, because fake "our bank details changed" messages look like that. If you refuse, no agent can suggest that account again, but you can still add it yourself.</p>
+    <p>If you connected more than one fintech, each payee is paid through the one you choose. You can change it on the same page, and then you have to allow the payee again. AskOga never switches by itself, because trying a second fintech after the first one goes quiet could pay someone twice.</p>
+    <p>When an agent suggests a payee, it shows at the top of the same page with the name on the account and the agent's reason. AskOga warns you if you already have a payee with that name at another account, because fake "our bank details changed" messages look like that. If you refuse, no agent can suggest that account again, but you can still add it yourself.</p>
 
     <h2 id="approvals">Approvals</h2>
     <p>A payment above your "Ask me above" limit waits on the Overview page. You have 15 minutes to approve or deny it. If you do nothing, it is not paid.</p>
@@ -166,14 +167,15 @@ cd askoga</code></pre>
       <thead><tr><th scope="col">You see</th><th scope="col">The agent sees</th><th scope="col">Meaning</th></tr></thead>
       <tbody>
         <tr><td>Waiting for you</td><td><code>pending_approval</code></td><td>Nothing has been sent</td></tr>
-        <tr><td>Sending, Sent to Kora</td><td><code>processing</code></td><td>Kora has not confirmed it yet</td></tr>
-        <tr><td>Paid</td><td><code>completed</code></td><td>Kora confirmed it</td></tr>
+        <tr><td>Sending, Sent</td><td><code>processing</code></td><td>Your fintech has not confirmed it yet</td></tr>
+        <tr><td>Paid</td><td><code>completed</code></td><td>Your fintech confirmed it</td></tr>
         <tr><td>Denied</td><td><code>denied</code></td><td>A rule, or you, said no</td></tr>
         <tr><td>Cancelled by agent</td><td><code>cancelled</code></td><td>The agent took it back before you answered</td></tr>
-        <tr><td>Failed</td><td><code>failed</code></td><td>Kora could not pay it, and the budget was given back</td></tr>
+        <tr><td>Failed</td><td><code>failed</code></td><td>Your fintech could not pay it, and the budget was given back</td></tr>
+        <tr><td>Money returned</td><td><code>reversed</code></td><td>The money was sent and then came back, and so did the budget</td></tr>
       </tbody>
     </table>
-    <p>If Kora does not answer, AskOga keeps the payment as "Sent to Kora" and keeps checking. It does not guess, and it does not send the payment twice.</p>
+    <p>If your fintech does not answer, AskOga keeps the payment as "Sent" and keeps checking. It does not guess, and it does not send the payment twice.</p>
 
     <h2 id="refusals">Why a payment is denied</h2>
     <p>The agent and the dashboard both show the reason. If several rules say no, you see all of them.</p>
@@ -182,7 +184,7 @@ cd askoga</code></pre>
       <tbody>
         <tr><th scope="row"><code>PAYEE_UNKNOWN</code></th><td>You never added this account</td></tr>
         <tr><th scope="row"><code>PAYEE_NOT_ALLOWLISTED</code></th><td>You added the payee but have not allowed payments to it</td></tr>
-        <tr><th scope="row"><code>PAYEE_NOT_VERIFIED</code></th><td>Kora has not confirmed the account name</td></tr>
+        <tr><th scope="row"><code>PAYEE_NOT_VERIFIED</code></th><td>The account name has not been confirmed</td></tr>
         <tr><th scope="row"><code>OVER_PER_PAYMENT_CAP</code></th><td>It is more than the most you allow for one payment</td></tr>
         <tr><th scope="row"><code>OVER_DAILY_BUDGET</code></th><td>It does not fit in today's budget</td></tr>
         <tr><th scope="row"><code>OVER_MONTHLY_BUDGET</code></th><td>It does not fit in this month's budget</td></tr>
@@ -194,28 +196,37 @@ cd askoga</code></pre>
       </tbody>
     </table>
 
-    <h2 id="sandbox">Use Kora's sandbox</h2>
-    <p>Put these in <code>.env</code>, with the test secret key from your Kora dashboard:</p>
+    <h2 id="sandbox">Connect your fintech</h2>
+    <p>Get a test secret key from your fintech's dashboard and put it in <code>.env</code>. You can connect three for now. The second and third have not been tried against their real test modes yet. Use as many as you like, and set the others to <code>off</code>:</p>
     <pre tabindex="0" aria-label="sandbox settings"><code>KORA_MODE=sandbox
-KORA_SECRET_KEY=sk_test_...</code></pre>
-    <p>Then check that everything works. This sends one ₦1,000 test payout.</p>
-    <pre tabindex="0"><code>pnpm sandbox-check</code></pre>
-    <p>Kora lists <a href="https://developers.korapay.com/docs/testing-your-integration">test bank accounts</a> that always succeed or always fail. You don't need to set up a webhook: AskOga asks Kora about unfinished payments every 30 seconds.</p>
+KORA_SECRET_KEY=sk_test_...
+
+PAYSTACK_MODE=sandbox
+PAYSTACK_SECRET_KEY=sk_test_...
+
+FLUTTERWAVE_MODE=sandbox
+FLUTTERWAVE_SECRET_KEY=FLWSECK_TEST-...</code></pre>
+    <p>Then check that it works. Each of these sends one ₦1,000 test payout.</p>
+    <pre tabindex="0"><code>pnpm sandbox-check kora</code></pre>
+    <pre tabindex="0"><code>pnpm sandbox-check paystack</code></pre>
+    <pre tabindex="0"><code>pnpm sandbox-check flutterwave</code></pre>
+    <p>The third one needs transfers by API turned on and your server's IP address allowed in its dashboard. It takes whole naira only, and a test payment takes about a minute.</p>
+    <p>Your fintech's docs list the test bank accounts to use. You don't need to set up a webhook to see payments finish: AskOga asks about unfinished ones every 30 seconds. To hear about money that comes back later, you do need one. The address is <code>/webhooks/</code> and the name in the setting, such as <code>/webhooks/paystack</code>. Not every fintech reports it.</p>
 
     <h2 id="live">Live mode</h2>
-    <p class="box"><b>Live mode moves real money.</b> It has been tested against the pretend Kora only, and nobody has proved it with a real payout yet. Try everything in the sandbox first.</p>
+    <p class="box"><b>Live mode moves real money.</b> It has been tested against a pretend fintech only, and nobody has proved it with a real payout yet. Try everything in the sandbox first. It works with <code>KORA_MODE</code> only for now, and refuses the others.</p>
     <table>
       <thead><tr><th scope="col"></th><th scope="col">Test</th><th scope="col">Live</th></tr></thead>
       <tbody>
         <tr><th scope="row">Settings file</th><td><code>.env</code></td><td><code>.env.live</code></td></tr>
-        <tr><th scope="row">Kora key</th><td><code>sk_test_</code> only</td><td><code>sk_live_</code> only</td></tr>
+        <tr><th scope="row">Secret key</th><td><code>sk_test_</code> only</td><td><code>sk_live_</code> only</td></tr>
         <tr><th scope="row">Database</th><td>Its own</td><td>Its own. One used for test is refused</td></tr>
         <tr><th scope="row">Agent token</th><td><code>awt_test_</code></td><td><code>awt_live_</code></td></tr>
         <tr><th scope="row">Dashboard</th><td><code>localhost:3000</code></td><td><code>localhost:3001</code>, with a red Live bar</td></tr>
       </tbody>
     </table>
     <ol>
-      <li>Meet Kora's <a href="https://developers.korapay.com/docs/test-live-modes">requirements for live mode</a> and get your live key.</li>
+      <li>Meet your fintech's requirements for live mode and get your live key.</li>
       <li>Create an empty database. Copy <code>.env.live.example</code> to <code>.env.live</code>, then put in the database address and your live key.</li>
       <li>Create your business. This prints a live owner token, once.</li>
     </ol>
@@ -244,9 +255,14 @@ KORA_SECRET_KEY=sk_test_...</code></pre>
       <thead><tr><th scope="col">Name</th><th scope="col">What it is for</th></tr></thead>
       <tbody>
         <tr><th scope="row"><code>DATABASE_URL</code></th><td>Your Postgres database. Required</td></tr>
-        <tr><th scope="row"><code>KORA_MODE</code></th><td><code>mock</code> for the pretend Kora, <code>sandbox</code>, or <code>live</code> in <code>.env.live</code></td></tr>
-        <tr><th scope="row"><code>KORA_SECRET_KEY</code></th><td>Your Kora test key. Only used in sandbox mode</td></tr>
-        <tr><th scope="row"><code>KORA_LIVE_SECRET_KEY</code></th><td>Your Kora live key. Only used in live mode</td></tr>
+        <tr><th scope="row"><code>KORA_MODE</code></th><td><code>mock</code> to pretend, <code>sandbox</code>, <code>off</code>, or <code>live</code> in <code>.env.live</code></td></tr>
+        <tr><th scope="row"><code>KORA_SECRET_KEY</code></th><td>Your test key. Only used in sandbox mode</td></tr>
+        <tr><th scope="row"><code>KORA_LIVE_SECRET_KEY</code></th><td>Your live key. Only used in live mode</td></tr>
+        <tr><th scope="row"><code>PAYSTACK_MODE</code></th><td><code>off</code> unless you change it to <code>mock</code> or <code>sandbox</code>. Test only for now</td></tr>
+        <tr><th scope="row"><code>PAYSTACK_SECRET_KEY</code></th><td>Your test key. Only used in sandbox mode</td></tr>
+        <tr><th scope="row"><code>FLUTTERWAVE_MODE</code></th><td><code>off</code> unless you change it to <code>mock</code> or <code>sandbox</code>. Test only for now</td></tr>
+        <tr><th scope="row"><code>FLUTTERWAVE_SECRET_KEY</code></th><td>Your test key. Only used in sandbox mode</td></tr>
+        <tr><th scope="row"><code>FLUTTERWAVE_WEBHOOK_HASH</code></th><td>The secret hash from its webhook settings, if you use webhooks</td></tr>
         <tr><th scope="row"><code>APPROVAL_LINKS</code></th><td><code>console</code> prints approval links in the terminal. <code>off</code> does not. Live mode refuses <code>console</code></td></tr>
         <tr><th scope="row"><code>RECONCILE_SECONDS</code></th><td>How often to check unfinished payments. 30 unless you change it</td></tr>
         <tr><th scope="row"><code>PORT</code></th><td>The API's port. 4000 unless you change it</td></tr>
@@ -261,7 +277,7 @@ KORA_SECRET_KEY=sk_test_...</code></pre>
     <table>
       <tbody>
         <tr><th scope="row"><code>GET /agent/limits</code></th><td>Limits, budget left and payees</td></tr>
-        <tr><th scope="row"><code>GET /agent/balance?currency=NGN</code></th><td>Available Kora balance</td></tr>
+        <tr><th scope="row"><code>GET /agent/balance?currency=NGN</code></th><td>Available balance with each fintech</td></tr>
         <tr><th scope="row"><code>POST /agent/verify-payee</code></th><td>Look up an account name</td></tr>
         <tr><th scope="row"><code>POST /agent/payments</code></th><td>Ask for a payment</td></tr>
         <tr><th scope="row"><code>GET /agent/payments?limit=20</code></th><td>The agent's latest payments</td></tr>
@@ -279,6 +295,8 @@ KORA_SECRET_KEY=sk_test_...</code></pre>
         <tr><th scope="row"><code>PUT /agents/:id/policy</code></th><td>Set limits</td></tr>
         <tr><th scope="row"><code>GET /payees</code></th><td>List payees. <code>POST</code> adds one</td></tr>
         <tr><th scope="row"><code>PATCH /payees/:id</code></th><td>Allow or stop payments to a payee</td></tr>
+        <tr><th scope="row"><code>GET /providers</code></th><td>The fintechs you connected. The first is the default</td></tr>
+        <tr><th scope="row"><code>PUT /payees/:id/provider</code></th><td>Choose which one pays a payee</td></tr>
         <tr><th scope="row"><code>GET /payee-requests</code></th><td>Payees your agents suggested and you have not answered</td></tr>
         <tr><th scope="row"><code>POST /payee-requests/:id/decision</code></th><td><code>accept</code> or <code>refuse</code> one</td></tr>
         <tr><th scope="row"><code>GET /intents</code></th><td>List payments. Filter with <code>status</code> or <code>agent_id</code></td></tr>
@@ -300,8 +318,8 @@ KORA_SECRET_KEY=sk_test_...</code></pre>
       <dd>A setting is missing or wrong. The message names it.</dd>
       <dt>The agent cannot find its tools</dt>
       <dd>Start <code>pnpm start</code> first, then restart your MCP client. Check the folder and the agent token in its configuration.</dd>
-      <dt>A payment stays on "Sent to Kora"</dt>
-      <dd>Kora has not confirmed it. AskOga keeps checking, so do not pay it again some other way.</dd>
+      <dt>A payment stays on "Sent"</dt>
+      <dd>Your fintech has not confirmed it. AskOga keeps checking, so do not pay it again some other way.</dd>
     </dl>
     <p class="box">Still stuck? See the <a href="contact.html">contact page</a>.</p>
 
@@ -319,7 +337,7 @@ KORA_SECRET_KEY=sk_test_...</code></pre>
 <footer>
   <div>
     <a class="name" href="index.html"><img src="img/icon.svg" width="44" height="44" alt=""> AskOga</a>
-    <p><b>AskOga</b> is an independent project built on Kora's public API docs, under the MIT licence. It is not affiliated with or endorsed by Kora. Business names are made up.</p>
+    <p><b>AskOga</b> is an independent open source project for African fintech, under the MIT licence. It is not affiliated with or endorsed by any fintech. Business names are made up.</p>
   </div>
   <nav aria-label="Footer">
     <a href="docs.html">Docs</a>

@@ -1,12 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { toMinor } from './money';
+import { toMinor, type PayoutEvent } from '@agent-wallet/provider';
 
-export interface TransferEvent {
-  event: 'transfer.success' | 'transfer.failed';
-  reference: string;
-  amount: bigint;
-  currency: string;
-}
+export const SIGNATURE_HEADER = 'x-korapay-signature';
 
 /** Kora signs only the `data` object, not the whole body. */
 export function signData(data: unknown, secretKey: string): string {
@@ -28,15 +23,16 @@ export function verifySignature(rawBody: string, signature: string | undefined, 
 }
 
 /** null for events that are not about payouts. Call only after verifySignature. */
-export function parseTransferEvent(rawBody: string): TransferEvent | null {
+export function parseTransferEvent(rawBody: string): PayoutEvent | null {
   const { event, data } = JSON.parse(rawBody) as { event?: unknown; data: Record<string, unknown> };
   if (event !== 'transfer.success' && event !== 'transfer.failed') return null;
   // The event name is outside the signature, so the signed status must agree with it.
-  if (data.status !== (event === 'transfer.success' ? 'success' : 'failed')) {
+  const status = event === 'transfer.success' ? 'success' : 'failed';
+  if (data.status !== status) {
     throw new Error('webhook event name does not match its signed status');
   }
   if (typeof data.reference !== 'string' || typeof data.currency !== 'string') {
     throw new Error('webhook is missing its reference or currency');
   }
-  return { event, reference: data.reference, amount: toMinor(data.amount), currency: data.currency };
+  return { status, reference: data.reference, amount: toMinor(data.amount), currency: data.currency };
 }

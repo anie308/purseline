@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@agent-wallet/api": "workspace:*",
-    "@agent-wallet/kora-client": "workspace:*"
+    "@agent-wallet/kora-client": "workspace:*",
+    "@agent-wallet/provider": "workspace:*"
   }
 }

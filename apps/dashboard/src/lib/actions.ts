@@ -111,13 +111,21 @@ export async function setPolicy(form: FormData): Promise<Result> {
 
 export async function addPayee(form: FormData): Promise<Result> {
   return attempt(async () => {
-    const payee = await api<{ verified_name: string }>('/payees', 'POST', {
+    const payee = await api<{ verified_name: string; provider_name: string }>('/payees', 'POST', {
       name: text(form, 'name'),
       bank_code: text(form, 'bank_code'),
       account_number: text(form, 'account_number'),
       currency: 'NGN',
+      provider: text(form, 'provider') || undefined,
     });
-    return { done: `Kora says this account belongs to ${payee.verified_name}. If that is right, allow it above.` };
+    return { done: `${payee.provider_name} says this account belongs to ${payee.verified_name}. If that is right, allow it above.` };
+  });
+}
+
+export async function setPayeeProvider(form: FormData): Promise<Result> {
+  return attempt(async () => {
+    await api(`/payees/${encodeURIComponent(text(form, 'id'))}/provider`, 'PUT', { provider: text(form, 'provider') });
+    return { done: 'Changed. Check the account name, then allow it again.' };
   });
 }
 

@@ -13,7 +13,7 @@ function decide(naira: number, known: boolean): [kind: string, title: string, wh
   if (!known) return ['no', 'Denied', 'You have not added this payee, so the agent cannot pay it.'];
   if (naira > 1_000_000) return ['no', 'Denied', 'It is over the most you allow for one payment. Approving it would not help.'];
   if (naira > 500_000) return ['wait', 'Waiting for you', 'You have 15 minutes to approve or deny it. If you do nothing, it is not paid.'];
-  return ['pay', 'Sent to Kora', 'It is within your limits, so the agent does not need to wait for you.'];
+  return ['pay', 'Sent', 'It is within your limits, so the agent does not need to wait for you.'];
 }
 
 function update(event?: Event) {

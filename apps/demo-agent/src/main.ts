@@ -13,19 +13,20 @@ if (token?.startsWith('awt_live_')) fail('The demo buys made-up stock, so it onl
 if (!token) fail('Set AGENT_WALLET_TOKEN in .env to the agent token that `pnpm seed` printed.');
 
 const OUTCOMES: Record<string, string> = {
-  processing: 'allowed, and sent to Kora.',
-  completed: 'paid. Kora confirmed it.',
+  processing: 'allowed, and sent.',
+  completed: 'paid and confirmed.',
   pending_approval: 'held. Approve or deny it at http://localhost:3000',
   denied: 'denied. No money moved.',
   cancelled: 'cancelled. No money moved.',
-  failed: 'the payment failed at Kora.',
+  failed: 'the payment failed.',
+  reversed: 'the money was sent, then came back.',
 };
 
 const runId = Date.now().toString(36).toUpperCase();
 const wallet = new Client({ name: 'demo-procurement-agent', version: '0.1.0' });
 
 try {
-  // The wallet server gets the agent's token and nothing else: no Kora key and no Claude key.
+  // The wallet server gets the agent's token and nothing else: no payment provider key and no Claude key.
   await wallet.connect(
     new StdioClientTransport({
       command: process.execPath,

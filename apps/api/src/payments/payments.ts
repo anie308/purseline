@@ -1,10 +1,10 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { DataSource } from 'typeorm';
-import { parseTransferEvent, verifySignature, type KoraGateway, type Mode } from '@agent-wallet/kora-client';
 import { evaluate, type Decision, type Policy, type PolicyInput } from '@agent-wallet/policy-engine';
+import type { Mode, PaymentProvider, PayoutStatus, Providers } from '@agent-wallet/provider';
 import { audit, type Actor } from '../audit/audit';
 import { one, sql, type Row, type Tx } from '../db';
-import { koraUnavailable, UserError } from '../errors';
+import { unavailable, UserError } from '../errors';
 import { post } from '../ledger/ledger';
 import { hashToken } from '../owner/owner';
 import { canMove, type IntentStatus } from './state-machine';
@@ -56,8 +56,14 @@ export interface SpendingLimits {
   agentStatus: 'active' | 'paused' | 'revoked';
   policy: Policy | null;
   usage: PolicyInput['usage'];
-  /** Payees the owner has allowed and Kora has verified. */
-  payees: { id: string; name: string; verifiedName: string }[];
+  /** Payees the owner has allowed and their provider has verified. `provider` is its name, such as Kora. */
+  payees: { id: string; name: string; verifiedName: string; provider: string }[];
+}
+
+export interface ProviderBalance {
+  provider: string;
+  /** null if this provider did not answer. */
+  available: bigint | null;
 }
 
 export interface PendingApproval {
@@ -86,12 +92,11 @@ export interface ApprovalNotice {
 
 export interface PaymentsOptions {
   db: DataSource;
-  kora: KoraGateway;
-  webhookSecret: string;
+  providers: Providers;
   notifyOwner: (notice: ApprovalNotice) => Promise<void>;
   now?: () => Date;
   approvalMinutes?: number;
-  /** How long Kora may say "not found" before we accept that a payout never existed. */
+  /** How long a provider may say "not found" before we accept that a payout never existed. */
   notFoundGraceMinutes?: number;
 }
 
@@ -101,17 +106,17 @@ const UUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export class PaymentsService {
   private readonly db: DataSource;
-  private readonly kora: KoraGateway;
+  private readonly providers: Providers;
   private readonly now: () => Date;
 
   constructor(private readonly options: PaymentsOptions) {
     this.db = options.db;
-    this.kora = options.kora;
+    this.providers = options.providers;
     this.now = options.now ?? (() => new Date());
   }
 
   get mode(): Mode {
-    return this.kora.mode;
+    return this.providers.mode;
   }
 
   /** The only way an agent can ask for money to move. */
@@ -154,12 +159,13 @@ export class PaymentsService {
       const intent = await one(
         tx,
         `INSERT INTO payment_intents (id, agent_id, payee_id, requested_payee, amount, currency, purpose,
-           idempotency_key, status, decision, decision_reasons, policy_version, reference, created_at, reserved_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING *`,
+           idempotency_key, status, decision, decision_reasons, policy_version, reference, created_at, reserved_at, provider)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING *`,
         [
           id, agentId, payee?.id ?? null, request.payeeId, request.amount.toString(), request.currency,
           request.purpose, request.idempotencyKey, status, decision.outcome, JSON.stringify(decision.reasons),
           decision.policyVersion, `aw-${id}`, now, status === 'approved' ? now : null,
+          payee?.provider ?? null,
         ],
       );
       if (status === 'approved') await post(tx, now, 'reserve', toLedger(intent!));
@@ -249,11 +255,13 @@ export class PaymentsService {
     const known = await this.findPayeeRequest(this.db.manager, agentId, request);
     if (known) return known;
 
+    // The agent does not choose the provider. The owner can change it after accepting.
+    const provider = this.providers.default;
     const verifiedName = await this.lookUpAccount(
       agentId, request.bankCode, request.accountNumber, policy?.currency ?? 'NGN',
     );
     if (verifiedName === null) {
-      throw new UserError('Kora could not find this account. Check the bank code and account number.');
+      throw new UserError(`${provider.name} could not find this account. Check the bank code and account number.`);
     }
     return this.db.transaction(async (tx) => {
       const agent = await lockAgent(tx, agentId);
@@ -268,16 +276,18 @@ export class PaymentsService {
       const now = this.now();
       const row = await one(
         tx,
-        `INSERT INTO payee_requests (owner_id, agent_id, name, bank_code, account_number, verified_name, reason, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING id`,
+        `INSERT INTO payee_requests (owner_id, agent_id, name, bank_code, account_number, verified_name, reason, created_at, provider)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING RETURNING id`,
         [
           agent.owner_id, agentId, request.name, request.bankCode, request.accountNumber, verifiedName,
-          request.reason, now,
+          request.reason, now, provider.id,
         ],
       );
       // Another of this owner's agents can suggest the same account at the same moment.
       if (row) {
-        await audit(tx, now, `agent:${agentId}`, 'payee.requested', agentId, { requestId: row.id, ...request, verifiedName });
+        await audit(tx, now, `agent:${agentId}`, 'payee.requested', agentId, {
+          requestId: row.id, ...request, verifiedName, provider: provider.id,
+        });
       }
       return { status: 'pending', verifiedName, payeeId: null };
     });
@@ -312,32 +322,49 @@ export class PaymentsService {
     if (!agent) throw new UserError('Agent not found.', 404);
     const payees = await sql(
       tx,
-      `SELECT id, name, verified_name AS "verifiedName" FROM payees
-       WHERE owner_id = $1 AND allowlisted AND verified_name IS NOT NULL ORDER BY name`,
-      [agent.owner_id],
+      `SELECT id, name, verified_name AS "verifiedName", provider FROM payees
+       WHERE owner_id = $1 AND allowlisted AND verified_name IS NOT NULL AND provider = ANY($2) ORDER BY name`,
+      [agent.owner_id, this.providers.all.map((p) => p.id)],
     );
     return {
       mode: this.mode,
       agentStatus: agent.status,
       policy: await loadPolicy(tx, agentId),
       usage: await loadUsage(tx, agentId, this.now()),
-      payees: payees as SpendingLimits['payees'],
+      payees: payees.map((p) => ({ ...p, provider: this.providers.find(p.provider)!.name })) as SpendingLimits['payees'],
     };
   }
 
-  /** Reads from Kora are logged too, so the audit trail shows everything an agent did. */
-  async checkBalance(agentId: string, currency: string): Promise<bigint> {
-    const balance = await this.kora.availableBalance(currency).catch(koraUnavailable);
+  /**
+   * Reads are logged too, so the audit trail shows everything an agent did.
+   * A provider that is down hides only its own balance.
+   */
+  async checkBalances(agentId: string, currency: string): Promise<ProviderBalance[]> {
+    const balances = await Promise.all(
+      this.providers.all.map(async (provider) => ({
+        provider: provider.name,
+        available: await provider.availableBalance(currency).catch((error: unknown) => {
+          console.error(`${provider.name} read failed:`, error instanceof Error ? error.message : error);
+          return null;
+        }),
+      })),
+    );
     await this.db.transaction((tx) =>
       audit(tx, this.now(), `agent:${agentId}`, 'balance.checked', agentId, { currency }),
     );
-    return balance;
+    if (balances.every((b) => b.available === null)) {
+      throw new UserError('The balance is not available right now. Try again later.', 502);
+    }
+    return balances;
   }
 
   async lookUpAccount(agentId: string, bankCode: string, accountNumber: string, currency: string): Promise<string | null> {
-    const name = await this.kora.resolveAccount(bankCode, accountNumber, currency).catch(koraUnavailable);
+    const provider = this.providers.default;
+    const name = await provider.resolveAccount(bankCode, accountNumber, currency).catch(unavailable(provider.name));
     await this.db.transaction((tx) =>
-      audit(tx, this.now(), `agent:${agentId}`, 'account.looked_up', agentId, { bankCode, accountNumber, name }),
+      audit(tx, this.now(), `agent:${agentId}`, 'account.looked_up', agentId, {
+        bankCode, accountNumber, name, provider: provider.id,
+      }),
     );
     return name;
   }
@@ -450,7 +477,7 @@ export class PaymentsService {
   }
 
   /**
-   * Sends one approved payment to Kora. The move to `processing` is committed
+   * Sends one approved payment to its payee's provider. The move to `processing` is committed
    * before the call, so a crash or a second caller can never send it twice.
    */
   private async dispatch(intentId: string): Promise<void> {
@@ -466,21 +493,32 @@ export class PaymentsService {
       }
       const payee = (await one(tx, 'SELECT * FROM payees WHERE id = $1', [intent.payee_id]))!;
       const owner = (await one(tx, 'SELECT * FROM owners WHERE id = $1', [agent.owner_id]))!;
+      const provider = this.providers.find(payee.provider);
+      if (!provider) {
+        await this.finish(tx, now, intent, 'failed', `${payee.provider} is not set up`);
+        return null;
+      }
       await this.move(tx, intent, 'processing');
-      await tx.query('UPDATE payment_intents SET dispatched_at = $2 WHERE id = $1', [intentId, now]);
-      await audit(tx, now, 'system', 'kora.payout_sent', agent.id, { intentId, reference: intent.reference });
-      return { intent, payee, owner };
+      // Fixed from here on. Every later check and webhook must come from this provider.
+      await tx.query(
+        'UPDATE payment_intents SET dispatched_at = $2, provider = $3 WHERE id = $1', [intentId, now, provider.id],
+      );
+      await audit(tx, now, 'system', 'payout.sent', agent.id, {
+        intentId, reference: intent.reference, provider: provider.id,
+      });
+      return { intent, payee, owner, provider };
     });
     if (!ready) return;
 
-    const { intent, payee, owner } = ready;
-    const result = await this.kora
+    const { intent, payee, owner, provider } = ready;
+    const result = await provider
       .payout({
         reference: intent.reference,
         amount: BigInt(intent.amount),
         currency: intent.currency,
         bankCode: payee.bank_code,
         accountNumber: payee.account_number,
+        accountName: payee.verified_name,
         narration: intent.purpose.slice(0, 100),
         customer: { name: payee.name, email: owner.email },
       })
@@ -490,38 +528,52 @@ export class PaymentsService {
       await lockAgent(tx, intent.agent_id);
       const current = await lockIntent(tx, intentId);
       const now = this.now();
-      await audit(tx, now, 'system', 'kora.payout_response', intent.agent_id, { intentId, ...result });
-      // Only a documented pre-payout error releases the money. Anything else waits for Kora.
+      await audit(tx, now, 'system', 'payout.response', intent.agent_id, { intentId, provider: provider.id, ...result });
+      // Only a documented pre-payout error releases the money. Anything else waits for the provider.
       if (result.kind === 'rejected' && current.status === 'processing') {
         await this.finish(tx, now, current, 'failed', result.message);
       }
     });
   }
 
-  /** Throws on a bad signature or a processing error, so Kora retries. */
-  async handleKoraWebhook(
-    rawBody: string, signature: string | undefined,
+  /** Throws on a bad signature or a processing error, so the provider retries. */
+  async handleWebhook(
+    providerId: string, rawBody: string, header: (name: string) => string | undefined,
   ): Promise<'applied' | 'duplicate' | 'ignored'> {
-    if (!verifySignature(rawBody, signature, this.options.webhookSecret)) throw new UserError('Invalid signature.', 401);
-    const event = parseTransferEvent(rawBody);
+    const provider = this.providers.find(providerId);
+    if (!provider) throw new UserError('Unknown payment provider.', 404);
+    if (!provider.verifyWebhook(rawBody, header(provider.signatureHeader))) throw new UserError('Invalid signature.', 401);
+    const event = provider.parseWebhook(rawBody);
     if (!event) return 'ignored';
+
+    if (!provider.signsWebhooks) {
+      const intent = await one(
+        this.db.manager, 'SELECT * FROM payment_intents WHERE reference = $1 AND provider = $2', [event.reference, provider.id],
+      );
+      if (!intent) return 'ignored';
+      if (!(await this.recheck(intent, provider, 'webhook'))) {
+        throw new UserError(`${provider.name} could not confirm this yet. Send it again later.`, 502);
+      }
+      return 'applied';
+    }
 
     return this.db.transaction(async (tx) => {
       const found = await one(tx, 'SELECT id, agent_id FROM payment_intents WHERE reference = $1', [event.reference]);
       if (!found) return 'ignored';
       await lockAgent(tx, found.agent_id);
       const intent = await lockIntent(tx, found.id);
+      // One provider's key must never settle a payment that went through another.
+      if (intent.provider !== provider.id) return 'ignored';
 
-      // Kora documents no event id, so the digest of the body identifies a replay.
+      // No provider here documents an event id, so the digest of the body identifies a replay.
       const inserted = await one(
         tx,
-        `INSERT INTO webhook_events (dedupe_key, raw_json, processed_at) VALUES ($1, $2, $3)
+        `INSERT INTO webhook_events (dedupe_key, raw_json, processed_at, provider) VALUES ($1, $2, $3, $4)
          ON CONFLICT DO NOTHING RETURNING id`,
-        [createHash('sha256').update(rawBody).digest('hex'), rawBody, this.now()],
+        [createHash('sha256').update(rawBody).digest('hex'), rawBody, this.now(), provider.id],
       );
       if (!inserted) return 'duplicate';
-      const status = event.event === 'transfer.success' ? 'success' : 'failed';
-      await this.applyKoraStatus(tx, intent, status, event.amount, event.currency, 'webhook');
+      await this.applyStatus(tx, intent, provider, event.status, event.amount, event.currency, 'webhook');
       return 'applied';
     });
   }
@@ -533,50 +585,63 @@ export class PaymentsService {
       await this.dispatch(row.id);
     }
     for (const row of await sql(this.db.manager, `SELECT * FROM payment_intents WHERE status = 'processing'`)) {
-      const lookup = await this.kora
-        .getPayout(row.reference)
-        .catch((error: unknown) => ({ kind: 'unknown' as const, message: String(error) }));
-      if (lookup.kind === 'unknown') continue;
-      await this.db.transaction(async (tx) => {
-        await lockAgent(tx, row.agent_id);
-        const intent = await lockIntent(tx, row.id);
-        if (intent.status !== 'processing') return;
-        if (lookup.kind === 'found') {
-          if (lookup.status !== 'processing') {
-            await this.applyKoraStatus(tx, intent, lookup.status, lookup.amount, lookup.currency, 'reconcile');
-          }
-          return;
-        }
-        const now = this.now();
-        const graceMs = (this.options.notFoundGraceMinutes ?? 30) * 60_000;
-        if (now.getTime() - (intent.dispatched_at as Date).getTime() >= graceMs) {
-          await this.finish(tx, now, intent, 'failed', 'Kora has no record of this payout');
-        }
-      });
+      const provider = this.providers.find(row.provider);
+      if (!provider) continue; // Switched off in the settings. The money stays reserved until it is back.
+      await this.recheck(row, provider, 'reconcile');
     }
   }
 
-  private async applyKoraStatus(
-    tx: Tx, intent: Row, status: 'success' | 'failed', amount: bigint, currency: string, source: string,
+  /** Asks the provider what happened to one payment. False if it could not say. */
+  private async recheck(row: Row, provider: PaymentProvider, source: 'reconcile' | 'webhook'): Promise<boolean> {
+    const lookup = await provider
+      .getPayout(row.reference)
+      .catch((error: unknown) => ({ kind: 'unknown' as const, message: String(error) }));
+    if (lookup.kind === 'unknown') return false;
+    await this.db.transaction(async (tx) => {
+      await lockAgent(tx, row.agent_id);
+      const intent = await lockIntent(tx, row.id);
+      if (lookup.kind === 'found') {
+        if (lookup.status !== 'processing') {
+          await this.applyStatus(tx, intent, provider, lookup.status, lookup.amount, lookup.currency, source);
+        }
+        return;
+      }
+      if (intent.status !== 'processing') return;
+      const now = this.now();
+      const graceMs = (this.options.notFoundGraceMinutes ?? 30) * 60_000;
+      if (now.getTime() - (intent.dispatched_at as Date).getTime() >= graceMs) {
+        await this.finish(tx, now, intent, 'failed', `${provider.name} has no record of this payout`);
+      }
+    });
+    return true;
+  }
+
+  private async applyStatus(
+    tx: Tx, intent: Row, provider: PaymentProvider, status: Exclude<PayoutStatus, 'processing'>, amount: bigint,
+    currency: string, source: string,
   ): Promise<void> {
     const now = this.now();
-    const target = status === 'success' ? 'succeeded' : 'failed';
+    const target = status === 'success' ? 'succeeded' : status;
     if (intent.status === target) return;
+    if (intent.status === 'failed' && target === 'reversed') return; // its budget was already given back
     const matches = amount === BigInt(intent.amount) && currency === intent.currency;
     if (!matches || !canMove(intent.status, target)) {
       // Never guess with money: change nothing and leave a record for the owner.
       await audit(tx, now, 'system', 'payment.conflict', intent.agent_id, {
-        intentId: intent.id, source, ourStatus: intent.status, koraStatus: status, amount, currency,
+        intentId: intent.id, source, provider: provider.id, ourStatus: intent.status,
+        theirStatus: status, amount, currency,
       });
       return;
     }
     await this.finish(tx, now, intent, target, source);
   }
 
-  private async finish(tx: Tx, now: Date, intent: Row, to: 'succeeded' | 'failed', detail: string): Promise<void> {
+  private async finish(tx: Tx, now: Date, intent: Row, to: 'succeeded' | 'failed' | 'reversed', detail: string): Promise<void> {
     const late = intent.status === 'failed';
+    const posting =
+      to === 'succeeded' ? (late ? 'late_settle' : 'settle') : intent.status === 'succeeded' ? 'reverse' : 'release';
     await this.move(tx, intent, to);
-    await post(tx, now, to === 'failed' ? 'release' : late ? 'late_settle' : 'settle', toLedger(intent));
+    await post(tx, now, posting, toLedger(intent));
     const action = late ? 'payment.late_success' : `payment.${to}`;
     await audit(tx, now, 'system', action, intent.agent_id, { intentId: intent.id, detail });
   }

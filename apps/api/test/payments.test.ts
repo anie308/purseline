@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import type { DataSource } from 'typeorm';
 import { MockKora } from '@agent-wallet/kora-client/mock';
+import { MockFlutterwave } from '@agent-wallet/flutterwave-client/mock';
+import { MockPaystack } from '@agent-wallet/paystack-client/mock';
+import { Providers } from '@agent-wallet/provider';
 import type { Policy } from '@agent-wallet/policy-engine';
 import {
   balances, createDataSource, findBrokenAuditEvent, one, OwnerService, PaymentsService, sql,
@@ -13,6 +16,7 @@ const START = new Date('2026-12-11T11:00:00Z');
 
 let db: DataSource;
 let kora: MockKora;
+let paystack: MockPaystack;
 let clock: Date;
 let notices: ApprovalNotice[];
 let owner: OwnerService;
@@ -28,11 +32,12 @@ afterAll(() => db?.destroy());
 
 beforeEach(() => {
   kora = new MockKora();
+  paystack = new MockPaystack();
   clock = new Date(START);
   notices = [];
-  owner = new OwnerService(db, kora, () => clock);
+  owner = new OwnerService(db, new Providers(kora), () => clock);
   payments = new PaymentsService({
-    db, kora, webhookSecret: kora.secretKey, now: () => clock,
+    db, providers: new Providers(kora), now: () => clock,
     notifyOwner: async (notice) => void notices.push(notice),
   });
 });
@@ -74,10 +79,9 @@ async function setup(policy: Partial<Policy> = {}, bankCode = '033') {
     money: () => balances(db.manager, agent.id),
   };
 }
-const webhook = (intentId: string) => {
-  const { rawBody, signature } = kora.settle(`aw-${intentId}`);
-  return payments.handleKoraWebhook(rawBody, signature);
-};
+const deliver = (provider: string, sent: { rawBody: string; signature: string }) =>
+  payments.handleWebhook(provider, sent.rawBody, (name) => (/^(x-(korapay|paystack)-signature|verif-hash)$/.test(name) ? sent.signature : undefined));
+const webhook = (intentId: string) => deliver('kora', kora.settle(`aw-${intentId}`));
 const actions = async (agentId: string) =>
   (await sql(db.manager, 'SELECT action FROM audit_events WHERE agent_id = $1 ORDER BY id', [agentId])).map((r) => r.action);
 
@@ -185,7 +189,7 @@ describe('nothing is paid twice', () => {
     const s = await setup();
     const { intentId } = await s.pay(100_000);
     const { rawBody, signature } = kora.settle(`aw-${intentId}`);
-    const results = await Promise.all(Array.from({ length: 5 }, () => payments.handleKoraWebhook(rawBody, signature)));
+    const results = await Promise.all(Array.from({ length: 5 }, () => deliver('kora', { rawBody, signature })));
     expect(results.filter((r) => r === 'applied')).toHaveLength(1);
     expect(await s.money()).toEqual({ reserved: 0n, spent: naira(100_000) });
   });
@@ -256,7 +260,7 @@ describe('when Kora times out', () => {
     const { intentId } = await s.pay(100_000);
     expect(await s.status(intentId)).toBe('processing'); // even a client bug is treated as "unknown"
     const fresh = new MockKora();
-    const restarted = new PaymentsService({ db, kora: fresh, webhookSecret: 'x', now: () => clock, notifyOwner: async () => {} });
+    const restarted = new PaymentsService({ db, providers: new Providers(fresh), now: () => clock, notifyOwner: async () => {} });
     await db.query(`UPDATE payment_intents SET status = 'approved' WHERE id = $1`, [intentId]);
     await restarted.reconcile();
     expect(fresh.payouts.has(`aw-${intentId}`)).toBe(true);
@@ -268,7 +272,7 @@ describe('webhooks', () => {
     const s = await setup();
     const { intentId } = await s.pay(100_000);
     const { rawBody } = kora.settle(`aw-${intentId}`);
-    await expect(payments.handleKoraWebhook(rawBody, 'f'.repeat(64))).rejects.toThrow('Invalid signature');
+    await expect(deliver('kora', { rawBody, signature: 'f'.repeat(64) })).rejects.toThrow('Invalid signature');
     expect(await s.status(intentId)).toBe('processing');
   });
 
@@ -294,7 +298,7 @@ describe('webhooks', () => {
   it('ignores a payout that is not ours', async () => {
     kora.payouts.set('someone-else', { request: { amount: 1n, currency: 'NGN', bankCode: '033' } as never, status: 'processing' });
     const { rawBody, signature } = kora.settle('someone-else');
-    expect(await payments.handleKoraWebhook(rawBody, signature)).toBe('ignored');
+    expect(await deliver('kora', { rawBody, signature })).toBe('ignored');
   });
 
   it('a payout Kora refuses up front fails at once and frees the budget', async () => {
@@ -303,6 +307,167 @@ describe('webhooks', () => {
     const { intentId } = await s.pay(100_000);
     expect(await s.status(intentId)).toBe('failed');
     expect(await s.money()).toEqual({ reserved: 0n, spent: 0n });
+  });
+});
+
+describe('with two providers', () => {
+  // The same wallet, now with Paystack too. Kora stays the default.
+  beforeEach(() => {
+    const providers = new Providers(kora, paystack);
+    owner = new OwnerService(db, providers, () => clock);
+    payments = new PaymentsService({
+      db, providers, now: () => clock, notifyOwner: async (notice) => void notices.push(notice),
+    });
+  });
+  const addPaystackPayee = async (ownerId: string) => {
+    const payee = await owner.addPayee(ownerId, {
+      name: 'Example Printers', bankCode: '057', accountNumber: '1000000001', currency: 'NGN', provider: 'paystack',
+    });
+    await owner.allowPayee(ownerId, payee.id);
+    return payee.id;
+  };
+  const viaPaystack = async (policy: Partial<Policy> = {}) => {
+    const s = await setup(policy);
+    const payeeId = await addPaystackPayee(s.ownerId);
+    return { ...s, paystackPayee: payeeId };
+  };
+
+  it('sends each payment through its own payee\'s provider, and nowhere else', async () => {
+    const s = await viaPaystack();
+    const a = await s.pay(1_000);
+    const b = await s.pay(2_000, { payeeId: s.paystackPayee });
+    expect([...kora.payouts.keys()]).toEqual([`aw-${a.intentId}`]);
+    expect([...paystack.payouts.keys()]).toEqual([`aw-${b.intentId}`]);
+    expect(await deliver('paystack', paystack.settle(`aw-${b.intentId}`))).toBe('applied');
+    expect(await s.status(b.intentId)).toBe('succeeded');
+    expect((await payments.getLimits(s.agentId)).payees.map((p) => p.provider).sort()).toEqual(['Kora', 'Paystack']);
+  });
+
+  it('shares one budget, even when both are used at once', async () => {
+    const s = await viaPaystack({ dailyBudget: naira(300_000) });
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => s.pay(100_000, i % 2 ? { payeeId: s.paystackPayee } : {})),
+    );
+    expect(results.filter((r) => r.status === 'processing')).toHaveLength(3);
+    expect(kora.payouts.size + paystack.payouts.size).toBe(3);
+  });
+
+  it('never tries the other provider when one times out', async () => {
+    const s = await viaPaystack();
+    paystack.nextPayout = 'timeout_before_accepting';
+    const { intentId } = await s.pay(1_000, { payeeId: s.paystackPayee });
+    later(30);
+    await payments.reconcile();
+    expect(await s.status(intentId)).toBe('failed');
+    expect(kora.payoutCalls).toBe(0);
+  });
+
+  it('does not let one provider settle a payment made through the other', async () => {
+    const s = await viaPaystack();
+    const { intentId } = await s.pay(1_000);
+    const reference = `aw-${intentId}`;
+    paystack.payouts.set(reference, { request: kora.payouts.get(reference)!.request, status: 'processing' });
+    expect(await deliver('paystack', paystack.settle(reference, 'failed'))).toBe('ignored');
+    await expect(deliver('paystack', kora.settle(reference))).rejects.toThrow('Invalid signature');
+    await expect(deliver('stripe', kora.settle(reference))).rejects.toMatchObject({ status: 404 });
+    expect(await s.status(intentId)).toBe('processing');
+  });
+
+  it('gives the budget back once when the money is returned, before or after it was confirmed', async () => {
+    const s = await viaPaystack({ dailyBudget: naira(100_000) });
+    for (const confirmFirst of [true, false]) {
+      const { intentId, status } = await s.pay(100_000, { payeeId: s.paystackPayee });
+      expect(status).toBe('processing');
+      const reference = `aw-${intentId}`;
+      if (confirmFirst) {
+        await deliver('paystack', paystack.settle(reference));
+        expect((await s.pay(1)).status).toBe('denied');
+      }
+      const returned = paystack.settle(reference, 'reversed');
+      await Promise.all([deliver('paystack', returned), deliver('paystack', returned)]);
+      expect(await s.status(intentId)).toBe('reversed');
+      expect(await s.money()).toEqual({ reserved: 0n, spent: 0n });
+      await deliver('paystack', paystack.settle(reference)); // an old "success" that arrives last changes nothing
+      expect(await s.status(intentId)).toBe('reversed');
+    }
+    expect(await actions(s.agentId)).toContain('payment.conflict');
+  });
+
+  it('ignores a return after a failure, because that budget was already given back', async () => {
+    const s = await viaPaystack();
+    const { intentId } = await s.pay(1_000, { payeeId: s.paystackPayee });
+    await deliver('paystack', paystack.settle(`aw-${intentId}`, 'failed'));
+    await deliver('paystack', paystack.settle(`aw-${intentId}`, 'reversed'));
+    expect(await s.status(intentId)).toBe('failed');
+  });
+
+  it('stops payments when a payee changes provider, until the owner allows it again', async () => {
+    const s = await viaPaystack();
+    await s.pay(850_000); // waits for the owner
+    await owner.setPayeeProvider(s.ownerId, s.payeeId, 'paystack');
+    expect((await s.pay(1_000)).reasons[0]!.code).toBe('PAYEE_NOT_ALLOWLISTED');
+    expect((await payments.decideApprovalByToken(notices[0]!.token, 'approve')).status).toBe('denied');
+    await s.pay(850_000);
+    await owner.allowPayee(s.ownerId, s.payeeId);
+    const { intentId } = await s.pay(1_000);
+    expect([...paystack.payouts.keys()]).toEqual([`aw-${intentId}`]);
+    expect(kora.payoutCalls).toBe(0);
+  });
+
+  it('follows the payee when a waiting payment is approved after a change', async () => {
+    const s = await viaPaystack();
+    const { intentId } = await s.pay(850_000);
+    await owner.setPayeeProvider(s.ownerId, s.payeeId, 'paystack');
+    await owner.allowPayee(s.ownerId, s.payeeId);
+    await payments.decideApprovalByToken(notices[0]!.token, 'approve');
+    expect(await deliver('paystack', paystack.settle(`aw-${intentId}`))).toBe('applied');
+    expect(await s.status(intentId)).toBe('succeeded');
+    expect(kora.payoutCalls).toBe(0);
+  });
+
+  it("refuses to change a stranger's payee, or to a provider that is off or cannot find the account", async () => {
+    const [s, other] = [await viaPaystack(), await viaPaystack()];
+    await expect(owner.setPayeeProvider(other.ownerId, s.payeeId, 'paystack')).rejects.toMatchObject({ status: 404 });
+    await expect(owner.setPayeeProvider(s.ownerId, s.payeeId, 'stripe')).rejects.toThrow('not set up');
+    await expect(owner.setPayeeProvider(s.ownerId, s.payeeId, 'kora')).rejects.toThrow('already uses Kora');
+    paystack.resolveAccount = async () => null;
+    await expect(owner.setPayeeProvider(s.ownerId, s.payeeId, 'paystack')).rejects.toThrow('nothing changed');
+    expect((await s.pay(1_000)).status).toBe('processing');
+  });
+
+  it('does not let a refused account back in through the other provider', async () => {
+    const s = await viaPaystack();
+    await owner.allowPayee(s.ownerId, s.paystackPayee, false);
+    const again = { name: 'Example Printers', bankCode: '057', accountNumber: '1000000001', reason: 'Please' };
+    expect(await payments.requestPayee(s.agentId, again)).toMatchObject({ status: 'refused' });
+  });
+
+  it('shows the balance it can read when one provider is down', async () => {
+    const s = await setup();
+    paystack.availableBalance = async () => { throw new Error('down'); };
+    expect(await payments.checkBalances(s.agentId, 'NGN')).toEqual([
+      { provider: 'Kora', available: 1_000_000_000n }, { provider: 'Paystack', available: null },
+    ]);
+    kora.availableBalance = async () => { throw new Error('down'); };
+    await expect(payments.checkBalances(s.agentId, 'NGN')).rejects.toMatchObject({ status: 502 });
+  });
+
+  it('sends nothing, and keeps money reserved, while a provider is switched off', async () => {
+    const s = await viaPaystack();
+    const sent = await s.pay(1_000, { payeeId: s.paystackPayee });
+    paystack.settle(`aw-${sent.intentId}`);
+    const withPaystack = payments;
+    payments = new PaymentsService({ db, providers: new Providers(kora), now: () => clock, notifyOwner: async () => {} });
+    later(60);
+    await payments.reconcile();
+    expect(await s.status(sent.intentId)).toBe('processing');
+    expect((await payments.getLimits(s.agentId)).payees.map((p) => p.provider)).toEqual(['Kora']);
+    const blocked = await s.pay(2_000, { payeeId: s.paystackPayee });
+    expect(await s.status(blocked.intentId)).toBe('failed');
+    payments = withPaystack;
+    await payments.reconcile();
+    expect(await s.status(sent.intentId)).toBe('succeeded');
+    expect(paystack.payoutCalls).toBe(1);
   });
 });
 
@@ -357,7 +522,7 @@ describe('approvals', () => {
   it('survives a failed notification', async () => {
     const s = await setup();
     payments = new PaymentsService({
-      db, kora, webhookSecret: kora.secretKey, now: () => clock,
+      db, providers: new Providers(kora), now: () => clock,
       notifyOwner: async () => { throw new Error('WhatsApp is down'); },
     });
     expect((await s.pay(850_000)).status).toBe('held');
@@ -518,5 +683,79 @@ describe('records', () => {
     const rows = await sql(db.manager, 'SELECT payload_json FROM audit_events');
     expect(JSON.stringify(rows)).not.toContain(token);
     expect(JSON.stringify(await sql(db.manager, 'SELECT * FROM approvals'))).not.toContain(token);
+  });
+});
+
+describe('with a provider that does not sign its webhooks', () => {
+  let flutterwave: MockFlutterwave;
+  beforeEach(() => {
+    flutterwave = new MockFlutterwave();
+    const providers = new Providers(kora, flutterwave);
+    owner = new OwnerService(db, providers, () => clock);
+    payments = new PaymentsService({ db, providers, now: () => clock, notifyOwner: async () => {} });
+  });
+  const pay = async () => {
+    const s = await setup();
+    await owner.setPayeeProvider(s.ownerId, s.payeeId, 'flutterwave');
+    await owner.allowPayee(s.ownerId, s.payeeId);
+    const { intentId } = await s.pay(1_000);
+    return { ...s, intentId, reference: `aw-${intentId}` };
+  };
+  /** What anyone who has seen the hash could send. */
+  const forge = (reference: string, status: 'success' | 'failed') => {
+    const payout = flutterwave.payouts.get(reference)!;
+    const before = payout.status;
+    const sent = flutterwave.settle(reference, status);
+    payout.status = before;
+    return sent;
+  };
+
+  it('finishes the payment after looking it up', async () => {
+    const s = await pay();
+    const sent = flutterwave.settle(s.reference);
+    expect(await deliver('flutterwave', sent)).toBe('applied');
+    expect(await s.status(s.intentId)).toBe('succeeded');
+    await deliver('flutterwave', sent);
+    expect((await actions(s.agentId)).filter((a) => a === 'payment.succeeded')).toHaveLength(1);
+  });
+
+  it.each(['success', 'failed'] as const)('does not believe a forged "%s"', async (status) => {
+    const s = await pay();
+    await deliver('flutterwave', forge(s.reference, status));
+    expect(await s.status(s.intentId)).toBe('processing');
+  });
+
+  it('does not give budget back for a forged failure after the money left', async () => {
+    const s = await pay();
+    await deliver('flutterwave', flutterwave.settle(s.reference));
+    const before = await s.money();
+    await deliver('flutterwave', forge(s.reference, 'failed'));
+    expect(await s.money()).toEqual(before);
+  });
+
+  it('refuses a wrong hash, and asks for a retry when the lookup fails', async () => {
+    const s = await pay();
+    const sent = flutterwave.settle(s.reference);
+    await expect(deliver('flutterwave', { ...sent, signature: 'guess' })).rejects.toThrow('Invalid signature');
+    flutterwave.getPayout = async () => { throw new Error('down'); };
+    await expect(deliver('flutterwave', sent)).rejects.toMatchObject({ status: 502 });
+    expect(await s.status(s.intentId)).toBe('processing');
+  });
+
+  it('gives the budget back when the provider cannot take kobo', async () => {
+    const s = await pay();
+    const before = await s.money();
+    const { intentId } = await s.pay(0, { amount: 100_050n });
+    expect(await s.status(intentId)).toBe('failed');
+    expect(await s.money()).toEqual(before);
+  });
+
+  it('ignores a payment that went through another provider', async () => {
+    const s = await setup();
+    const { intentId } = await s.pay(1_000);
+    const reference = `aw-${intentId}`;
+    flutterwave.payouts.set(reference, { request: kora.payouts.get(reference)!.request, status: 'processing' });
+    expect(await deliver('flutterwave', flutterwave.settle(reference))).toBe('ignored');
+    expect(await s.status(intentId)).toBe('processing');
   });
 });

@@ -5,7 +5,7 @@ import { z } from 'zod';
 export interface ServerOptions {
   /** Where the AskOga API runs. */
   apiUrl: string;
-  /** This agent's own token. The server never holds a Kora key. */
+  /** This agent's own token. The server never holds a payment provider's key. */
   token: string;
 }
 
@@ -49,7 +49,7 @@ export async function createMcpServer(options: ServerOptions): Promise<McpServer
   server.registerTool(
     'check_balance',
     {
-      description: `Shows the business's available Kora balance in one currency. ${live ? 'Real money.' : 'Test money, not real.'}`,
+      description: `Shows the business's available balance in one currency, with each payment provider. ${live ? 'Real money.' : 'Test money, not real.'}`,
       inputSchema: { currency: z.string().default('NGN').describe('Currency code, such as NGN') },
       annotations: readOnly,
     },
@@ -94,7 +94,7 @@ export async function createMcpServer(options: ServerOptions): Promise<McpServer
     {
       description:
         `${mode} Pays a supplier the owner has approved. ${summary} ` +
-        'The outcome is "completed", "processing", "pending_approval", "denied" or "failed". For "processing" and ' +
+        'The outcome is "completed", "processing", "pending_approval", "denied", "failed" or "reversed" (the money came back). For "processing" and ' +
         '"pending_approval", check get_payment_status later and do not pay again.',
       inputSchema: {
         payee_id: z.string().describe('A payee_id from get_spending_limits'),

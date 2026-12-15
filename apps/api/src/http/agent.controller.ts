@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, UseGuards } from '@nestjs/common';
-import type { Mode } from '@agent-wallet/kora-client';
 import { formatMoney } from '@agent-wallet/policy-engine';
+import type { Mode } from '@agent-wallet/provider';
 import { z } from 'zod';
 import { PaymentsService, type PaymentView } from '../payments/payments';
 import { AgentGuard, CallerId } from './auth';
@@ -29,11 +29,12 @@ const PAYEE_OUTCOMES = {
 const OUTCOMES = {
   requested: ['processing', 'This payment is being processed.'],
   approved: ['processing', 'This payment is allowed and is being sent.'],
-  processing: ['processing', 'Sent to Kora, not confirmed yet. Check its status later. Do not pay again.'],
-  succeeded: ['completed', 'Kora confirmed this payment.'],
+  processing: ['processing', 'Sent, but not confirmed yet. Check its status later. Do not pay again.'],
+  succeeded: ['completed', 'The payment provider confirmed this payment.'],
   held: ['pending_approval', 'Waiting for the owner. Check its status later. Do not pay again.'],
   denied: ['denied', 'This payment was not made.'],
   failed: ['failed', 'This payment failed and no money was counted against the budget.'],
+  reversed: ['reversed', 'The money was sent and then came back, so the supplier was not paid. Tell the owner.'],
   cancelled: ['cancelled', 'You cancelled this payment. It was not made.'],
 } as const;
 
@@ -57,8 +58,16 @@ export class AgentController {
   @Get('balance')
   async balance(@CallerId() agentId: string, @Query('currency') code: string) {
     const wanted = parse(currency, code);
-    const available = await this.payments.checkBalance(agentId, wanted);
-    return { mode: this.payments.mode, currency: wanted, available: majorString(available), display: formatMoney(available, wanted) };
+    const balances = await this.payments.checkBalances(agentId, wanted);
+    return {
+      mode: this.payments.mode,
+      currency: wanted,
+      balances: balances.map(({ provider, available }) => ({
+        provider,
+        available: available === null ? null : majorString(available),
+        display: available === null ? 'Not available right now' : formatMoney(available, wanted),
+      })),
+    };
   }
 
   @Post('verify-payee')

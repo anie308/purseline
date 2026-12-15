@@ -9,5 +9,5 @@
     "@modelcontextprotocol/sdk": "^1.30.0",
     "zod": "^4.6.0"
   },
-  "devDependencies": { "@agent-wallet/api": "workspace:*", "@agent-wallet/kora-client": "workspace:*" }
+  "devDependencies": { "@agent-wallet/api": "workspace:*", "@agent-wallet/kora-client": "workspace:*", "@agent-wallet/provider": "workspace:*" }
 }
