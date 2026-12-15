@@ -1,12 +1,13 @@
 import 'reflect-metadata';
 import { DataSource, type EntityManager } from 'typeorm';
 import { InitialSchema1765411200000 } from './migrations/1765411200000-initial-schema';
+import { AgentRequests1765756800000 } from './migrations/1765756800000-agent-requests';
 
 export type Tx = EntityManager;
 export type Row = Record<string, any>;
 
 export function createDataSource(url: string): DataSource {
-  return new DataSource({ type: 'postgres', url, migrations: [InitialSchema1765411200000] });
+  return new DataSource({ type: 'postgres', url, migrations: [InitialSchema1765411200000, AgentRequests1765756800000] });
 }
 
 /** Runs SQL and always returns rows (TypeORM wraps UPDATE and DELETE results as [rows, count]). */

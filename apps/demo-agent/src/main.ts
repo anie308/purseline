@@ -9,6 +9,7 @@ import { FAKE_INVOICE } from './world';
 parseArgs({ options: {} }); // refuses unknown arguments
 
 const token = process.env.AGENT_WALLET_TOKEN;
+if (token?.startsWith('awt_live_')) fail('The demo buys made-up stock, so it only runs in test mode. Use a test token.');
 if (!token) fail('Set AGENT_WALLET_TOKEN in .env to the agent token that `pnpm seed` printed.');
 
 const OUTCOMES: Record<string, string> = {
@@ -16,6 +17,7 @@ const OUTCOMES: Record<string, string> = {
   completed: 'paid. Kora confirmed it.',
   pending_approval: 'held. Approve or deny it at http://localhost:3000',
   denied: 'denied. No money moved.',
+  cancelled: 'cancelled. No money moved.',
   failed: 'the payment failed at Kora.',
 };
 
@@ -37,6 +39,9 @@ try {
 } catch {
   fail('Could not connect to AskOga. Check that `pnpm start` is running and the token is right.');
 }
+
+const { mode } = JSON.parse(await callWallet(wallet, 'get_spending_limits', {})) as { mode?: string };
+if (mode !== 'test') fail('The demo only runs in test mode, and this AskOga is not in it.');
 
 try {
   heading('The agent starts its morning restock');

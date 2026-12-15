@@ -1,15 +1,40 @@
 import type { Metadata } from 'next';
-import { addPayee, allowPayee } from '@/lib/actions';
-import { api, type Payee } from '@/lib/api';
-import { ActionForm } from '@/ui/client';
+import { addPayee, allowPayee, decidePayee } from '@/lib/actions';
+import { api, type Payee, type PayeeRequest } from '@/lib/api';
+import { ActionForm, Decisions } from '@/ui/client';
 import { Empty, Page, TableCard } from '@/ui/parts';
 
 export const metadata: Metadata = { title: 'Payees' };
 
 export default async function Payees() {
-  const payees = await api<Payee[]>('/payees');
+  const [payees, requests] = await Promise.all([api<Payee[]>('/payees'), api<PayeeRequest[]>('/payee-requests')]);
   return (
-    <Page title="Payees" intro="Agents can only pay accounts you allow here. They cannot add their own.">
+    <Page title="Payees" intro="Agents can only pay accounts you allow here. They can suggest one, but only you can say yes.">
+      <section aria-label="Suggested by your agents">
+        <Decisions
+          action={decidePayee} yes={['accept', 'Allow']} no={['refuse', 'Refuse']}
+          items={requests.map((r) => ({
+            id: r.id,
+            label: `payments to ${r.name}`,
+            card: (
+              <div className="space-y-3">
+                <p className="text-sm font-semibold">{r.agent} wants to pay a new account</p>
+                <p className="text-2xl font-semibold tracking-tight break-words">{r.name}</p>
+                <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_minmax(0,1fr)] [&_dd]:mb-2 sm:[&_dd]:mb-0">
+                  <dt>Account name from Kora</dt><dd className="font-semibold">{r.verified_name}</dd>
+                  <dt>Account</dt><dd className="font-semibold tabular-nums">{r.bank_code} · {r.account_number}</dd>
+                  <dt>The agent's reason</dt><dd className="font-semibold break-words">{r.reason}</dd>
+                </dl>
+                <p className="max-w-prose text-sm">
+                  {r.name_in_use
+                    ? `You already have a payee called ${r.name} at a different account. Fake "new bank details" messages look like this. Call them on a number you already know first.`
+                    : 'Check that you know this business and the account name matches.'}
+                </p>
+              </div>
+            ),
+          }))}
+        />
+      </section>
       {payees.length === 0 ? <Empty>No payees yet.</Empty> : (
         <TableCard label="Payees">
           <thead><tr><th>Payee</th><th>Account name from Kora</th><th>Account</th><th>Agents can pay</th></tr></thead>

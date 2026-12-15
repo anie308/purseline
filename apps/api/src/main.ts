@@ -1,12 +1,14 @@
 import { loadConfig } from './config';
 import { createDataSource } from './db';
 import { createApp } from './http/app';
+import { claimMode } from './mode';
 import { OwnerService } from './owner/owner';
 import { PaymentsService } from './payments/payments';
 
-const config = loadConfig(process.env);
+const config = loadConfig(process.env, process.argv.includes('--live'));
 const db = await createDataSource(config.DATABASE_URL).initialize();
 await db.runMigrations();
+await claimMode(db, config.kora.mode);
 
 const payments = new PaymentsService({
   db,
@@ -23,6 +25,13 @@ const payments = new PaymentsService({
 const app = await createApp(new OwnerService(db, config.kora), payments);
 await app.listen(config.PORT, '127.0.0.1');
 console.log(`AskOga API on http://localhost:${config.PORT} (Kora: ${config.KORA_MODE})`);
+if (config.kora.mode === 'live') {
+  console.log('LIVE MODE. Approved payments move real money.');
+  // Reads the balance and changes nothing. A wrong key shows up now, not on the first payment.
+  await config.kora.availableBalance('NGN').catch((error: unknown) =>
+    console.error('Kora did not accept a balance check, so payments may fail:', error instanceof Error ? error.message : error),
+  );
+}
 
 // One run at a time: the next starts only after the last has finished.
 let timer: NodeJS.Timeout;

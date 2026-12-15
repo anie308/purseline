@@ -45,14 +45,14 @@
     <li>agents, limits, payments, what each payment was for, and your decisions</li>
     <li>the payment notices Kora sends back, and a log of everything that happened</li>
   </ul>
-  <p>Owner, agent and approval tokens are stored as hashes, so the tokens themselves cannot be read from the database. Your Kora key stays in your <code>.env</code> file.</p>
+  <p>Owner, agent and approval tokens are stored as hashes, so the tokens themselves cannot be read from the database. Your Kora key stays in your settings file.</p>
   <p>The dashboard uses one cookie, to keep you signed in for up to 12 hours.</p>
 
   <h2>Where the software sends data</h2>
   <table>
     <thead><tr><th scope="col">To</th><th scope="col">What</th><th scope="col">When</th></tr></thead>
     <tbody>
-      <tr><td><b>Kora</b></td><td>Payee name and bank details, amount, purpose, a payment reference and your email address</td><td>In sandbox mode, when you add a payee, an agent looks up an account or a payment is sent. Never in pretend mode</td></tr>
+      <tr><td><b>Kora</b></td><td>Payee name and bank details, amount, purpose, a payment reference and your email address</td><td>In sandbox and live mode, when you add a payee, an agent looks up an account or a payment is sent. Never in pretend mode</td></tr>
       <tr><td><b>Your AI provider</b></td><td>What the agent asks AskOga and what it answers, such as limits, payee names and payment results</td><td>When an AI agent you connected uses AskOga. The demo agent uses Claude, from Anthropic</td></tr>
       <tr><td><b>Vercel</b></td><td>Anonymous usage data from Next.js and Turborepo, the tools AskOga is built with</td><td>When you run the dashboard or the tests, unless you turn it off</td></tr>
     </tbody>
@@ -63,7 +63,7 @@
   <p>Your records stay until you delete them. The log and ledger are built so that single entries cannot be changed or removed. To erase everything, delete the database.</p>
 
   <h2>Other people's details</h2>
-  <p>If you enter someone else's name or bank details, you decide how they are used, and you are responsible for following the privacy laws that apply to you. For testing, use made-up names and Kora's test accounts.</p>
+  <p>If you enter someone else's name or bank details, you decide how they are used, and you are responsible for following the privacy laws that apply to you. In test mode, use made-up names and Kora's test accounts.</p>
 
   <h2>If you contact us</h2>
   <p>We only use your message and address to reply to you and deal with what you raised. Please don't send keys, tokens or bank details.</p>
@@ -80,6 +80,7 @@
   </div>
   <nav aria-label="Footer">
     <a href="docs.html">Docs</a>
+    <a href="https://github.com/anie308/askoga">GitHub</a>
     <a href="terms.html">Terms</a>
     <a href="privacy.html">Privacy</a>
     <a href="contact.html">Contact</a>

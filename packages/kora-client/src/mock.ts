@@ -1,12 +1,13 @@
 import { toMajor } from './money';
 import { signData } from './webhook';
-import type { KoraGateway, KoraStatus, PayoutLookup, PayoutRequest, PayoutResult } from './types';
+import type { KoraGateway, Mode, KoraStatus, PayoutLookup, PayoutRequest, PayoutResult } from './types';
 
 /**
  * In-memory stand-in for Kora's sandbox, using its published test accounts:
  * bank 035 fails, 011/9999999999 is invalid, anything else succeeds.
  */
 export class MockKora implements KoraGateway {
+  mode: Mode = 'test';
   /** Payouts Kora accepted, by reference. Use this to prove nothing was paid twice. */
   readonly payouts = new Map<string, { request: PayoutRequest; status: KoraStatus }>();
   /** Every payout call, including refused ones. */

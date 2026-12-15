@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
-import { createAgent, decide, type Result } from '@/lib/actions';
+import { createAgent, type Result } from '@/lib/actions';
 import { Icon } from './icons';
 
 type Action = (form: FormData) => Promise<Result>;
@@ -39,16 +39,23 @@ export function ActionForm({ action, children, className, reset = false }: {
 interface ApprovalItem {
   id: string;
   label: string;
-  left: string;
+  left?: string;
   card: ReactNode;
 }
 
 /**
- * The payments waiting for the owner. A card stays in place once shown, even after it
+ * Decisions waiting for the owner. A card stays in place once shown, even after it
  * is decided. If it vanished, the next Approve button would slide under the pointer
- * and a double-click could approve a second payment.
+ * and a double-click could approve something else.
  */
-export function Approvals({ items }: { items: ApprovalItem[] }) {
+export function Decisions({ items, action, yes, no, empty }: {
+  items: ApprovalItem[];
+  action: Action;
+  /** The value sent, and the word on the button. */
+  yes: [value: string, label: string];
+  no: [value: string, label: string];
+  empty?: string;
+}) {
   const [shown, setShown] = useState(items);
   const [results, setResults] = useState<Record<string, Result>>({});
   const added = items.filter((item) => !shown.some((old) => old.id === item.id));
@@ -56,9 +63,9 @@ export function Approvals({ items }: { items: ApprovalItem[] }) {
 
   return (
     <div className="space-y-3">
-      {shown.length === 0 && (
+      {shown.length === 0 && empty && (
         <p className="card text-muted flex items-center gap-3 px-5 py-4 text-sm">
-          <Icon name="check" className="text-accent size-5" /> Nothing is waiting for you.
+          <Icon name="check" className="text-accent size-5" /> {empty}
         </p>
       )}
       {shown.map((old) => {
@@ -73,17 +80,17 @@ export function Approvals({ items }: { items: ApprovalItem[] }) {
                 <ActionForm
                   className="flex gap-2"
                   action={async (form) => {
-                    const next = await decide(form);
+                    const next = await action(form);
                     setResults((all) => ({ ...all, [id]: next }));
                     return {};
                   }}
                 >
                   <input type="hidden" name="id" value={id} />
-                  <button className="btn btn-navy min-w-28" name="decision" value="approve" aria-label={`Approve ${label}`}>Approve</button>
-                  <button className="btn btn-ink min-w-28" name="decision" value="deny" aria-label={`Deny ${label}`}>Deny</button>
+                  <button className="btn btn-navy min-w-28" name="decision" value={yes[0]} aria-label={`${yes[1]} ${label}`}>{yes[1]}</button>
+                  <button className="btn btn-ink min-w-28" name="decision" value={no[0]} aria-label={`${no[1]} ${label}`}>{no[1]}</button>
                 </ActionForm>
               )}
-              {current && <p className="text-sm">{current.left}</p>}
+              {current?.left && <p className="text-sm">{current.left}</p>}
               <p role="status" className={`text-sm font-medium empty:hidden ${result?.error && !current ? 'text-bad' : ''}`}>
                 {result ? (result.error ?? result.done) : !current && 'No longer waiting.'}
               </p>

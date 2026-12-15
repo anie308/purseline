@@ -103,6 +103,20 @@ export class OwnerController {
     return { allowlisted };
   }
 
+  /** Payees agents have suggested and the owner has not answered. */
+  @Get('payee-requests')
+  payeeRequests(@CallerId() ownerId: string) {
+    return this.owners.listPayeeRequests(ownerId);
+  }
+
+  @Post('payee-requests/:id/decision')
+  @HttpCode(200)
+  async decidePayeeRequest(@CallerId() ownerId: string, @Param('id') id: string, @Body() body: unknown) {
+    const { decision } = parse(z.object({ decision: z.enum(['accept', 'refuse']) }), body);
+    await this.owners.decidePayeeRequest(ownerId, parse(Id, id), decision);
+    return { decision };
+  }
+
   @Get('intents')
   async intents(@CallerId() ownerId: string, @Query() query: unknown) {
     const filter = parse(Filter, query);

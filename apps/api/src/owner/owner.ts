@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { DataSource } from 'typeorm';
-import type { KoraGateway } from '@agent-wallet/kora-client';
+import type { KoraGateway, Mode } from '@agent-wallet/kora-client';
 import type { Policy } from '@agent-wallet/policy-engine';
 import { audit, findBrokenAuditEvent } from '../audit/audit';
 import { one, sql, type Row, type Tx } from '../db';
@@ -16,9 +16,18 @@ export class OwnerService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
+  get mode(): Mode {
+    return this.kora.mode;
+  }
+
+  /** The mode is in the token, so a person or a log reader can tell a live one at a glance. */
+  private newToken(kind: 'awo' | 'awt'): string {
+    return `${kind}_${this.mode}_${randomBytes(32).toString('base64url')}`;
+  }
+
   /** Like an agent's, the owner's token is returned once and only its hash is stored. */
   async createOwner(name: string, email: string): Promise<{ id: string; token: string }> {
-    const token = `awo_${randomBytes(32).toString('base64url')}`;
+    const token = this.newToken('awo');
     return this.db.transaction(async (tx) => {
       const row = await one(tx, 'INSERT INTO owners (name, email, token_hash) VALUES ($1, $2, $3) RETURNING id', [
         name, email, hashToken(token),
@@ -112,7 +121,7 @@ export class OwnerService {
 
   /** The token is returned once and only its hash is stored. */
   async createAgent(ownerId: string, name: string): Promise<{ id: string; token: string }> {
-    const token = `awt_${randomBytes(32).toString('base64url')}`;
+    const token = this.newToken('awt');
     return this.db.transaction(async (tx) => {
       const row = await one(
         tx,
@@ -179,6 +188,49 @@ export class OwnerService {
       const payload = { payeeId: row!.id, ...payee, verifiedName };
       await audit(tx, this.now(), `owner:${ownerId}`, 'payee.added', null, payload);
       return { id: row!.id, verifiedName };
+    });
+  }
+
+  /**
+   * Accounts agents have suggested. `nameInUse` marks one that shares a name with a payee the owner already has,
+   * which is what a fake "our bank details changed" message looks like.
+   */
+  async listPayeeRequests(ownerId: string): Promise<Row[]> {
+    return sql(
+      this.db.manager,
+      `SELECT r.id, g.name AS agent, r.name, r.bank_code, r.account_number, r.verified_name, r.reason, r.created_at,
+              EXISTS (SELECT 1 FROM payees p WHERE p.owner_id = r.owner_id AND lower(trim(p.name)) = lower(trim(r.name))
+                        AND (p.bank_code, p.account_number) <> (r.bank_code, r.account_number)) AS name_in_use
+       FROM payee_requests r JOIN agents g ON g.id = r.agent_id
+       WHERE r.owner_id = $1 AND r.status = 'pending' ORDER BY r.created_at`,
+      [ownerId],
+    );
+  }
+
+  /** Accepting adds the account to the payees and lets agents pay it, within their limits. */
+  async decidePayeeRequest(ownerId: string, requestId: string, choice: 'accept' | 'refuse'): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const request = await one(
+        tx, 'SELECT * FROM payee_requests WHERE id = $1 AND owner_id = $2 FOR UPDATE', [requestId, ownerId],
+      );
+      if (!request) throw new UserError('Suggestion not found.', 404);
+      if (request.status !== 'pending') throw new UserError('You already answered this suggestion.', 409);
+      const now = this.now();
+      const status = choice === 'accept' ? 'accepted' : 'refused';
+      await tx.query('UPDATE payee_requests SET status = $2, decided_at = $3 WHERE id = $1', [requestId, status, now]);
+      let payeeId: string | null = null;
+      if (choice === 'accept') {
+        // The owner may have added the same account by hand since. Keep their name for it.
+        const payee = await one(
+          tx,
+          `INSERT INTO payees (owner_id, name, bank_code, account_number, verified_name, allowlisted)
+           VALUES ($1, $2, $3, $4, $5, true)
+           ON CONFLICT (owner_id, bank_code, account_number) DO UPDATE SET allowlisted = true RETURNING id`,
+          [ownerId, request.name, request.bank_code, request.account_number, request.verified_name],
+        );
+        payeeId = payee!.id;
+      }
+      await audit(tx, now, `owner:${ownerId}`, `payee.request_${status}`, request.agent_id, { requestId, payeeId });
     });
   }
 

@@ -6,7 +6,7 @@ import { Empty, Page, PaymentsTable } from '@/ui/parts';
 
 export const metadata: Metadata = { title: 'Payments' };
 
-const FILTERS = [['', 'All'], ['held', 'Waiting for you'], ['succeeded', 'Paid'], ['denied', 'Denied'], ['failed', 'Failed']] as const;
+const FILTERS = [['', 'All'], ['held', 'Waiting for you'], ['succeeded', 'Paid'], ['denied', 'Denied'], ['failed', 'Failed'], ['cancelled', 'Cancelled']] as const;
 
 export default async function Payments({ searchParams }: { searchParams: Promise<{ status?: string | string[] }> }) {
   const asked = (await searchParams).status;

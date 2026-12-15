@@ -25,7 +25,11 @@ export type PayoutLookup =
   | { kind: 'not_found' }
   | { kind: 'unknown'; message: string };
 
+/** Test moves pretend money. Live moves real money. */
+export type Mode = 'test' | 'live';
+
 export interface KoraGateway {
+  readonly mode: Mode;
   payout(request: PayoutRequest): Promise<PayoutResult>;
   getPayout(reference: string): Promise<PayoutLookup>;
   /** The account holder's name, or null if the account cannot be resolved. */

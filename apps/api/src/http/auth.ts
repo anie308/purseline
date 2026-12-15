@@ -9,13 +9,24 @@ function bearer(context: ExecutionContext): string {
   return token;
 }
 
+function refuse(owners: OwnerService, token: string, who: string): never {
+  const mode = /^aw[ot]_live_/.test(token) ? 'live' : 'test';
+  throw new UserError(
+    mode === owners.mode
+      ? `This ${who} token is not valid.`
+      : `This is a ${mode} token, but this AskOga is in ${owners.mode} mode. Check the address and the token.`,
+    401,
+  );
+}
+
 @Injectable()
 export class AgentGuard implements CanActivate {
   constructor(@Inject(OwnerService) private readonly owners: OwnerService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const id = await this.owners.findAgentByToken(bearer(context));
-    if (!id) throw new UserError('This agent token is not valid.', 401);
+    const token = bearer(context);
+    const id = await this.owners.findAgentByToken(token);
+    if (!id) refuse(this.owners, token, 'agent');
     context.switchToHttp().getRequest().callerId = id;
     return true;
   }
@@ -26,8 +37,9 @@ export class OwnerGuard implements CanActivate {
   constructor(@Inject(OwnerService) private readonly owners: OwnerService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const id = await this.owners.findOwnerByToken(bearer(context));
-    if (!id) throw new UserError('This owner token is not valid.', 401);
+    const token = bearer(context);
+    const id = await this.owners.findOwnerByToken(token);
+    if (!id) refuse(this.owners, token, 'owner');
     context.switchToHttp().getRequest().callerId = id;
     return true;
   }

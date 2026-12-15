@@ -9,11 +9,13 @@ const LINKS: [href: string, label: string, icon: IconName][] = [
   ['/payments', 'Payments', 'send'], ['/ledger', 'Ledger', 'book'], ['/audit', 'Audit log', 'shield'],
 ];
 
-export function Nav({ waiting }: { waiting: number }) {
+/** `waiting` is how many decisions each page holds, by its address. */
+export function Nav({ waiting }: { waiting: Record<string, number> }) {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="flex gap-1 overflow-x-auto p-1 [scrollbar-width:none] md:flex-col md:overflow-visible md:p-0">
+    <nav aria-label="Main" className="relative flex gap-1 overflow-x-auto p-1 [scrollbar-width:none] md:flex-col md:overflow-visible md:p-0">
       {LINKS.map(([href, label, icon]) => {
+        const count = waiting[href] ?? 0;
         const current = href === '/' ? path === '/' : path.startsWith(href);
         return (
           <Link
@@ -25,9 +27,9 @@ export function Nav({ waiting }: { waiting: number }) {
           >
             <Icon name={icon} className={`size-5 ${current ? 'text-asks' : ''}`} />
             {label}
-            {href === '/' && waiting > 0 && (
+            {count > 0 && (
               <span className="bg-asks text-on-asks ml-auto min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-bold">
-                {waiting}<span className="sr-only"> waiting for you</span>
+                {count}<span className="sr-only"> waiting for you</span>
               </span>
             )}
           </Link>

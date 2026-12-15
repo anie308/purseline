@@ -5,25 +5,58 @@
 
 Let AI agents spend money through Kora's public API, inside limits a human sets and can audit.
 
-> **Not affiliated with or endorsed by Kora.** Built independently on Kora's public API docs. Sandbox only: the
-> client refuses any key that does not start with `sk_test_`.
+> **Not affiliated with or endorsed by Kora.** Built independently on Kora's public API docs. It starts in
+> test mode, where no real money moves. [Live mode](#live-mode) is separate and has not been tried with real money.
 
 ## Status
 
 Built: the policy engine, payments, approvals, ledger, audit log, webhooks and reconciliation, the HTTP API, the MCP
-server with five tools, the owner dashboard, and a demo agent.
+server with eight tools, the owner dashboard, and a demo agent.
 
 Not built yet: WhatsApp messages.
 
 ## Run it
 
-Needs Node 22+, pnpm and a Postgres database. `docker compose -f infra/docker-compose.yml up -d` gives you one.
+You need [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org) 22 or newer, pnpm (`npm install -g pnpm`) and
+[Docker Desktop](https://www.docker.com/products/docker-desktop/), open and running. You don't need a Kora account.
 
-1. `pnpm install`
-2. Copy `.env.example` to `.env`. It starts in mock mode, which needs no Kora account.
-3. `pnpm seed` creates a made-up business and prints an owner token and an agent token.
-4. `pnpm start` runs the API on http://localhost:4000.
-5. In another terminal, `pnpm dashboard` runs the dashboard on http://localhost:3000. Sign in with the owner token.
+1. Get the code. Run everything after this from the `askoga` folder.
+
+   ```
+   git clone https://github.com/anie308/askoga.git
+   cd askoga
+   ```
+
+2. Install it and create your settings file. The defaults work as they are.
+
+   ```
+   pnpm install
+   cp .env.example .env
+   ```
+
+3. Start the database. If you already have Postgres, put an empty database's address in `.env` as `DATABASE_URL` instead.
+
+   ```
+   docker compose -f infra/docker-compose.yml up -d
+   ```
+
+4. Create a made-up business. This prints an owner token and an agent token once, so save them.
+
+   ```
+   pnpm seed
+   ```
+
+5. Start the API, and leave it running.
+
+   ```
+   pnpm start
+   ```
+
+6. In a second terminal, start the dashboard. Open http://localhost:3000 and sign in with the owner token.
+
+   ```
+   pnpm dashboard
+   ```
 
 Then connect an agent. For any MCP client that starts local servers:
 
@@ -32,7 +65,7 @@ Then connect an agent. For any MCP client that starts local servers:
   "mcpServers": {
     "agent-wallet": {
       "command": "pnpm",
-      "args": ["--silent", "--dir", "/path/to/agent-wallet/apps/mcp-server", "start"],
+      "args": ["--silent", "--dir", "/path/to/askoga/apps/mcp-server", "start"],
       "env": { "AGENT_WALLET_TOKEN": "awt_..." }
     }
   }
@@ -42,10 +75,42 @@ Then connect an agent. For any MCP client that starts local servers:
 To use Kora's sandbox, set `KORA_MODE=sandbox` and your test key in `.env`. `pnpm sandbox-check` tests this project's
 assumptions about the API and sends one NGN 1,000 test payout.
 
+## Live mode
+
+Live mode moves **real money**. It is tested against a pretend Kora only, so nobody has proved it with a real payout yet. Try
+everything in the sandbox first, then start with very small limits and one payee you know.
+
+| | Test | Live |
+| --- | --- | --- |
+| Settings file | `.env` | `.env.live` |
+| Kora key | `KORA_SECRET_KEY`, `sk_test_` only | `KORA_LIVE_SECRET_KEY`, `sk_live_` only |
+| Database | Its own | Its own. One used for test is refused, and the other way round |
+| Tokens | `awo_test_`, `awt_test_` | `awo_live_`, `awt_live_` |
+| API and dashboard | Ports 4000 and 3000 | Ports 4001 and 3001 |
+| Start it | `pnpm start`, `pnpm dashboard` | `pnpm start:live`, `pnpm dashboard:live` |
+
+1. Meet Kora's [requirements for live mode](https://developers.korapay.com/docs/test-live-modes) and get your live key.
+2. Create an empty database, copy `.env.live.example` to `.env.live`, and fill in both.
+3. Create your business. This prints a live owner token once.
+
+   ```
+   pnpm owner:live "Your Business" you@example.com
+   ```
+
+4. Run `pnpm start:live`, and `pnpm dashboard:live` in a second terminal. Open http://localhost:3001. Every page has a red
+   bar that says Live.
+5. Create an agent, set small limits and add one payee. Nothing copies over from test.
+6. Give the agent its `awt_live_` token and `"AGENT_WALLET_URL": "http://localhost:4001"`. Name that MCP server
+   `askoga-live`, so you can see which one the agent is using.
+
+Both run on your own machine and only answer to it. Before putting either on a server, read the
+[known limits](docs/ARCHITECTURE.md#known-limits). Kora can also
+[limit payouts to your server's IP address](https://developers.korapay.com/docs/how-do-i-whitelist-payout-ip-addresses-on-the-merchant-dashboard).
+
 ## Demo agent
 
 `pnpm demo` runs a Claude agent that restocks a made-up shop: one payment goes through, one waits for you, and a fake
-invoice is refused. It needs `AGENT_WALLET_TOKEN` in `.env` and a Claude sign-in (`ant auth login`, or `ANTHROPIC_API_KEY`),
+invoice is refused. It only runs in test mode. It needs `AGENT_WALLET_TOKEN` in `.env` and a Claude sign-in (`ant auth login`, or `ANTHROPIC_API_KEY`),
 and each run is billed to that Claude account. [Recording the demo](docs/DEMO.md) has the steps.
 
 ## Website
@@ -68,6 +133,10 @@ for the 3D logo. The 3D code loads only when that section is near. With reduced 
 
 `pnpm test` starts its own throwaway Postgres and sends nothing to Kora or Claude. If Postgres is not found, set `PG_BIN` to its
 `bin` folder, or `TEST_DATABASE_URL` to an empty database.
+
+## Contributing
+
+Help is welcome. Please read [the note for contributors](CONTRIBUTING.md) first.
 
 ## Read next
 

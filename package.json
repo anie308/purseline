@@ -14,6 +14,9 @@
     "demo": "pnpm --filter @agent-wallet/demo-agent start",
     "seed": "pnpm --filter @agent-wallet/api seed",
     "sandbox-check": "pnpm --filter @agent-wallet/api sandbox-check",
+    "start:live": "pnpm --filter @agent-wallet/api start:live",
+    "owner:live": "pnpm --filter @agent-wallet/api owner:live",
+    "dashboard:live": "pnpm --filter @agent-wallet/dashboard live",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck"
   },

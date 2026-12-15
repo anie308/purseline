@@ -2,6 +2,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+!.env.live.example
 coverage/
 dist/
 .turbo/

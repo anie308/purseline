@@ -1,8 +1,22 @@
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 
-export const SESSION = 'aw_owner';
 const API_URL = process.env.AGENT_WALLET_URL ?? 'http://localhost:4000';
+/** Browsers share cookies between ports, so a test and a live dashboard on one machine need different names. */
+export const SESSION = `aw_owner_${new URL(API_URL).port || 'web'}`;
+
+export type Mode = 'test' | 'live';
+
+/** Asked fresh every time. Undefined if the API is not answering, and the page then says it does not know. */
+export async function walletMode(): Promise<Mode | undefined> {
+  try {
+    const response = await fetch(new URL('/health', API_URL), { cache: 'no-store', signal: AbortSignal.timeout(5_000) });
+    const { mode } = (await response.json()) as { mode?: unknown };
+    return mode === 'test' || mode === 'live' ? mode : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** A problem the owner can read and act on. */
 export class ApiError extends Error {
@@ -78,6 +92,18 @@ export interface Payee {
   account_number: string;
   verified_name: string | null;
   allowlisted: boolean;
+}
+/** An account an agent wants to pay. */
+export interface PayeeRequest {
+  id: string;
+  agent: string;
+  name: string;
+  bank_code: string;
+  account_number: string;
+  verified_name: string;
+  reason: string;
+  /** The owner already has a payee with this name at another account. */
+  name_in_use: boolean;
 }
 export interface Payment {
   id: string;

@@ -28,44 +28,66 @@
   <div class="text intro">
     <h1>Docs</h1>
     <p class="lead">AskOga sits between an AI agent and Kora's payout API. The agent asks to pay. AskOga pays, asks you, or says no, based on limits you set.</p>
-    <p class="box">AskOga only works with Kora's sandbox. It refuses any key that does not start with <code>sk_test_</code>, so it cannot move real money.</p>
+    <p class="box">AskOga starts in <b>test mode</b>, where no real money moves. <a href="#live">Live mode</a> has its own key, database, tokens and commands, so you can't end up in it by accident.</p>
   </div>
 
   <nav class="toc" aria-label="On this page">
     <a href="#quick-start">Quick start</a>
     <a href="#connect">Connect an agent</a>
-    <a href="#tools">The five tools</a>
+    <a href="#tools">The eight tools</a>
     <a href="#limits">Limits</a>
     <a href="#payees">Payees</a>
     <a href="#approvals">Approvals</a>
     <a href="#statuses">Payment statuses</a>
     <a href="#refusals">Why a payment is denied</a>
     <a href="#sandbox">Kora's sandbox</a>
+    <a href="#live">Live mode</a>
     <a href="#settings">Settings</a>
     <a href="#api">HTTP API</a>
     <a href="#fixes">When something goes wrong</a>
+    <a href="#contribute">Contribute</a>
   </nav>
 
   <div class="text">
     <h2 id="quick-start">Quick start</h2>
-    <p>You need Node 22 or newer, pnpm and Docker. AskOga starts with a pretend Kora, so you don't need an account. Run these in the project folder.</p>
-    <h3>1. Install it</h3>
+    <p>This takes you from nothing to a working AskOga on your own computer. It starts with a pretend Kora, so you don't need an account.</p>
+    <h3>Before you start</h3>
+    <p>Install these first:</p>
+    <ul>
+      <li><a href="https://git-scm.com/downloads">Git</a>, to download the code</li>
+      <li><a href="https://nodejs.org">Node.js</a> 22 or newer</li>
+      <li><a href="https://www.docker.com/products/docker-desktop/">Docker Desktop</a>, to run the database. Open it and leave it running</li>
+      <li>pnpm, which you can install once you have Node:</li>
+    </ul>
+    <pre tabindex="0"><code>npm install -g pnpm</code></pre>
+    <h3>1. Get the code</h3>
+    <p>This downloads AskOga from <a href="https://github.com/anie308/askoga">GitHub</a> into a folder called <code>askoga</code>, then goes into it. Run every command after this from that folder.</p>
+    <pre tabindex="0"><code>git clone https://github.com/anie308/askoga.git
+cd askoga</code></pre>
+    <h3>2. Install it</h3>
     <pre tabindex="0"><code>pnpm install</code></pre>
-    <p>Then copy <code>.env.example</code> to <code>.env</code>.</p>
-    <h3>2. Start the database</h3>
+    <h3>3. Create your settings file</h3>
+    <p>The defaults work as they are. <code>.env</code> is where your keys go later, and Git ignores it.</p>
+    <pre tabindex="0"><code>cp .env.example .env</code></pre>
+    <h3>4. Start the database</h3>
     <pre tabindex="0"><code>docker compose -f infra/docker-compose.yml up -d</code></pre>
-    <h3>3. Create a made-up business</h3>
+    <p>Already have Postgres? Skip this, create an empty database, and put its address in <code>.env</code> as <code>DATABASE_URL</code>.</p>
+    <h3>5. Create a made-up business</h3>
     <pre tabindex="0"><code>pnpm seed</code></pre>
-    <p>This adds one agent with limits and two payees. It prints two tokens, once:</p>
+    <p>This adds one agent with limits and two payees. It prints two tokens, once, so save them:</p>
     <ul>
       <li><b>Owner token</b>, starting with <code>awo_</code>. It signs you in to the dashboard. Keep it to yourself.</li>
       <li><b>Agent token</b>, starting with <code>awt_</code>. It lets the agent ask for payments.</li>
     </ul>
-    <h3>4. Start AskOga</h3>
-    <p>Run each of these in its own terminal.</p>
+    <h3>6. Start AskOga</h3>
     <pre tabindex="0"><code>pnpm start</code></pre>
+    <p>Leave that running. Open a second terminal in the same folder and start the dashboard:</p>
     <pre tabindex="0"><code>pnpm dashboard</code></pre>
     <p>Open <code>http://localhost:3000</code> and sign in with the owner token.</p>
+    <h3>7. Make a first payment</h3>
+    <p><a href="#connect">Connect your agent</a> with the agent token, then ask it:</p>
+    <pre tabindex="0"><code>Pay Example Supplies 320,000 naira for office supplies.</code></pre>
+    <p>It goes through, because it is under the limit. Now ask for 850,000 and it waits for you on the dashboard. No real money moves either time.</p>
 
     <h2 id="connect">Connect an agent</h2>
     <p>AskOga comes with an MCP server, which works with Claude and any other client that can start local MCP servers. Add this to the client's configuration, with your own folder and agent token.</p>
@@ -73,14 +95,14 @@
   "mcpServers": {
     "agent-wallet": {
       "command": "pnpm",
-      "args": ["--silent", "--dir", "/path/to/agent-wallet/apps/mcp-server", "start"],
+      "args": ["--silent", "--dir", "/path/to/askoga/apps/mcp-server", "start"],
       "env": { "AGENT_WALLET_TOKEN": "awt_..." }
     }
   }
 }</code></pre>
     <p><code>pnpm start</code> must be running first. The MCP server checks the token when it starts, and stops if the token is wrong.</p>
 
-    <h2 id="tools">The five tools</h2>
+    <h2 id="tools">The eight tools</h2>
     <table>
       <thead><tr><th scope="col">Tool</th><th scope="col">What the agent sends</th><th scope="col">What it gets</th></tr></thead>
       <tbody>
@@ -88,6 +110,9 @@
         <tr><th scope="row"><code>pay_supplier</code></th><td><code>payee_id</code>, <code>amount</code>, <code>purpose</code>, <code>idempotency_key</code></td><td>The outcome, with the reason if it was held or denied</td></tr>
         <tr><th scope="row"><code>get_payment_status</code></th><td><code>payment_id</code></td><td>What happened to that payment</td></tr>
         <tr><th scope="row"><code>verify_payee</code></th><td><code>bank_code</code>, <code>account_number</code></td><td>The name on the account. This does not let the agent pay it</td></tr>
+        <tr><th scope="row"><code>request_payee</code></th><td><code>name</code>, <code>bank_code</code>, <code>account_number</code>, <code>reason</code></td><td>Whether you allowed it, refused it or have not answered. Sending it again checks</td></tr>
+        <tr><th scope="row"><code>list_payments</code></th><td><code>limit</code>, or nothing for 20</td><td>Its own latest payments, so it doesn't pay twice after a restart</td></tr>
+        <tr><th scope="row"><code>cancel_payment</code></th><td><code>payment_id</code></td><td>Takes back a payment you have not answered yet. One already sent can't be cancelled</td></tr>
         <tr><th scope="row"><code>check_balance</code></th><td><code>currency</code>, or nothing for NGN</td><td>The available Kora balance</td></tr>
       </tbody>
     </table>
@@ -112,12 +137,13 @@
     <p>You can also <b>pause</b> an agent and resume it later, or <b>revoke</b> it for good.</p>
 
     <h2 id="payees">Payees</h2>
-    <p>An agent can only pay accounts that you add and allow. It cannot add its own.</p>
+    <p>An agent can only pay accounts that you allow. It can suggest one, but it can't pay it until you say yes.</p>
     <ol>
       <li>On the Payees page, enter a name, bank code and account number.</li>
       <li>AskOga asks Kora who owns the account and shows you the name.</li>
       <li>If the name is right, press <b>Allow</b>.</li>
     </ol>
+    <p>When an agent suggests a payee, it shows at the top of the same page with the account name from Kora and the agent's reason. AskOga warns you if you already have a payee with that name at another account, because fake "our bank details changed" messages look like that. If you refuse, no agent can suggest that account again, but you can still add it yourself.</p>
 
     <h2 id="approvals">Approvals</h2>
     <p>A payment above your "Ask me above" limit waits on the Overview page. You have 15 minutes to approve or deny it. If you do nothing, it is not paid.</p>
@@ -132,6 +158,7 @@
         <tr><td>Sending, Sent to Kora</td><td><code>processing</code></td><td>Kora has not confirmed it yet</td></tr>
         <tr><td>Paid</td><td><code>completed</code></td><td>Kora confirmed it</td></tr>
         <tr><td>Denied</td><td><code>denied</code></td><td>A rule, or you, said no</td></tr>
+        <tr><td>Cancelled by agent</td><td><code>cancelled</code></td><td>The agent took it back before you answered</td></tr>
         <tr><td>Failed</td><td><code>failed</code></td><td>Kora could not pay it, and the budget was given back</td></tr>
       </tbody>
     </table>
@@ -164,15 +191,52 @@ KORA_SECRET_KEY=sk_test_...</code></pre>
     <pre tabindex="0"><code>pnpm sandbox-check</code></pre>
     <p>Kora lists <a href="https://developers.korapay.com/docs/testing-your-integration">test bank accounts</a> that always succeed or always fail. You don't need to set up a webhook: AskOga asks Kora about unfinished payments every 30 seconds.</p>
 
+    <h2 id="live">Live mode</h2>
+    <p class="box"><b>Live mode moves real money.</b> It has been tested against the pretend Kora only, and nobody has proved it with a real payout yet. Try everything in the sandbox first.</p>
+    <table>
+      <thead><tr><th scope="col"></th><th scope="col">Test</th><th scope="col">Live</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Settings file</th><td><code>.env</code></td><td><code>.env.live</code></td></tr>
+        <tr><th scope="row">Kora key</th><td><code>sk_test_</code> only</td><td><code>sk_live_</code> only</td></tr>
+        <tr><th scope="row">Database</th><td>Its own</td><td>Its own. One used for test is refused</td></tr>
+        <tr><th scope="row">Agent token</th><td><code>awt_test_</code></td><td><code>awt_live_</code></td></tr>
+        <tr><th scope="row">Dashboard</th><td><code>localhost:3000</code></td><td><code>localhost:3001</code>, with a red Live bar</td></tr>
+      </tbody>
+    </table>
+    <ol>
+      <li>Meet Kora's <a href="https://developers.korapay.com/docs/test-live-modes">requirements for live mode</a> and get your live key.</li>
+      <li>Create an empty database. Copy <code>.env.live.example</code> to <code>.env.live</code>, then put in the database address and your live key.</li>
+      <li>Create your business. This prints a live owner token, once.</li>
+    </ol>
+    <pre tabindex="0"><code>pnpm owner:live "Your Business" you@example.com</code></pre>
+    <p>Start the API, then the dashboard in a second terminal:</p>
+    <pre tabindex="0"><code>pnpm start:live</code></pre>
+    <pre tabindex="0"><code>pnpm dashboard:live</code></pre>
+    <p>Sign in, create an agent, set very small limits and add one payee you know. Nothing copies over from test. Then connect the agent, under a name you can't confuse with the test one:</p>
+    <pre tabindex="0" aria-label="live MCP client configuration"><code>{
+  "mcpServers": {
+    "askoga-live": {
+      "command": "pnpm",
+      "args": ["--silent", "--dir", "/path/to/askoga/apps/mcp-server", "start"],
+      "env": {
+        "AGENT_WALLET_URL": "http://localhost:4001",
+        "AGENT_WALLET_TOKEN": "awt_live_..."
+      }
+    }
+  }
+}</code></pre>
+    <p>The agent is told it is live when it connects and in every payment result. A test token used on live, or a live token used on test, is refused with the reason.</p>
+
     <h2 id="settings">Settings</h2>
-    <p>All of these go in <code>.env</code>. Never commit that file.</p>
+    <p>These go in <code>.env</code>, or <code>.env.live</code> for live mode. Never commit either file.</p>
     <table>
       <thead><tr><th scope="col">Name</th><th scope="col">What it is for</th></tr></thead>
       <tbody>
         <tr><th scope="row"><code>DATABASE_URL</code></th><td>Your Postgres database. Required</td></tr>
-        <tr><th scope="row"><code>KORA_MODE</code></th><td><code>mock</code> for the pretend Kora, or <code>sandbox</code></td></tr>
+        <tr><th scope="row"><code>KORA_MODE</code></th><td><code>mock</code> for the pretend Kora, <code>sandbox</code>, or <code>live</code> in <code>.env.live</code></td></tr>
         <tr><th scope="row"><code>KORA_SECRET_KEY</code></th><td>Your Kora test key. Only used in sandbox mode</td></tr>
-        <tr><th scope="row"><code>APPROVAL_LINKS</code></th><td><code>console</code> prints approval links in the terminal. <code>off</code> does not</td></tr>
+        <tr><th scope="row"><code>KORA_LIVE_SECRET_KEY</code></th><td>Your Kora live key. Only used in live mode</td></tr>
+        <tr><th scope="row"><code>APPROVAL_LINKS</code></th><td><code>console</code> prints approval links in the terminal. <code>off</code> does not. Live mode refuses <code>console</code></td></tr>
         <tr><th scope="row"><code>RECONCILE_SECONDS</code></th><td>How often to check unfinished payments. 30 unless you change it</td></tr>
         <tr><th scope="row"><code>PORT</code></th><td>The API's port. 4000 unless you change it</td></tr>
         <tr><th scope="row"><code>PUBLIC_URL</code></th><td>The address used in approval links</td></tr>
@@ -189,7 +253,10 @@ KORA_SECRET_KEY=sk_test_...</code></pre>
         <tr><th scope="row"><code>GET /agent/balance?currency=NGN</code></th><td>Available Kora balance</td></tr>
         <tr><th scope="row"><code>POST /agent/verify-payee</code></th><td>Look up an account name</td></tr>
         <tr><th scope="row"><code>POST /agent/payments</code></th><td>Ask for a payment</td></tr>
+        <tr><th scope="row"><code>GET /agent/payments?limit=20</code></th><td>The agent's latest payments</td></tr>
         <tr><th scope="row"><code>GET /agent/payments/:id</code></th><td>Check a payment</td></tr>
+        <tr><th scope="row"><code>POST /agent/payments/:id/cancel</code></th><td>Take back a payment that is waiting</td></tr>
+        <tr><th scope="row"><code>POST /agent/payee-requests</code></th><td>Suggest a payee</td></tr>
       </tbody>
     </table>
     <h3>With the owner token</h3>
@@ -201,6 +268,8 @@ KORA_SECRET_KEY=sk_test_...</code></pre>
         <tr><th scope="row"><code>PUT /agents/:id/policy</code></th><td>Set limits</td></tr>
         <tr><th scope="row"><code>GET /payees</code></th><td>List payees. <code>POST</code> adds one</td></tr>
         <tr><th scope="row"><code>PATCH /payees/:id</code></th><td>Allow or stop payments to a payee</td></tr>
+        <tr><th scope="row"><code>GET /payee-requests</code></th><td>Payees your agents suggested and you have not answered</td></tr>
+        <tr><th scope="row"><code>POST /payee-requests/:id/decision</code></th><td><code>accept</code> or <code>refuse</code> one</td></tr>
         <tr><th scope="row"><code>GET /intents</code></th><td>List payments. Filter with <code>status</code> or <code>agent_id</code></td></tr>
         <tr><th scope="row"><code>GET /approvals</code></th><td>Payments waiting for you</td></tr>
         <tr><th scope="row"><code>POST /approvals/:id/decision</code></th><td>Approve or deny</td></tr>
@@ -224,6 +293,14 @@ KORA_SECRET_KEY=sk_test_...</code></pre>
       <dd>Kora has not confirmed it. AskOga keeps checking, so do not pay it again some other way.</dd>
     </dl>
     <p class="box">Still stuck? See the <a href="contact.html">contact page</a>.</p>
+
+    <h2 id="contribute">Contribute</h2>
+    <p>AskOga is open source, and help is welcome. You don't need to be a payments person. Approvals on WhatsApp, and setup on Mac and Linux, are good places to start.</p>
+    <ul>
+      <li><b>Found a problem or have an idea?</b> <a href="https://github.com/anie308/askoga/issues">Open an issue</a>.</li>
+      <li><b>Want to change something?</b> Read the <a href="https://github.com/anie308/askoga/blob/main/CONTRIBUTING.md">note for contributors</a> first. It has the rules and the steps.</li>
+      <li><b>Found a security problem?</b> Please <a href="contact.html">report it by email</a>, not in an issue.</li>
+    </ul>
   </div>
 </div>
 </main>
@@ -235,6 +312,7 @@ KORA_SECRET_KEY=sk_test_...</code></pre>
   </div>
   <nav aria-label="Footer">
     <a href="docs.html">Docs</a>
+    <a href="https://github.com/anie308/askoga">GitHub</a>
     <a href="terms.html">Terms</a>
     <a href="privacy.html">Privacy</a>
     <a href="contact.html">Contact</a>

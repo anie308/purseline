@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { DataSource } from 'typeorm';
-import { parseTransferEvent, verifySignature, type KoraGateway } from '@agent-wallet/kora-client';
+import { parseTransferEvent, verifySignature, type KoraGateway, type Mode } from '@agent-wallet/kora-client';
 import { evaluate, type Decision, type Policy, type PolicyInput } from '@agent-wallet/policy-engine';
 import { audit, type Actor } from '../audit/audit';
 import { one, sql, type Row, type Tx } from '../db';
@@ -26,7 +26,33 @@ export interface PaymentView {
   reasons: { code: string; message: string }[];
 }
 
+/** One line of the agent's own history. */
+export interface PaymentSummary extends PaymentView {
+  payeeName: string | null;
+  amount: bigint;
+  currency: string;
+  purpose: string;
+  idempotencyKey: string;
+  createdAt: Date;
+}
+
+export interface PayeeRequest {
+  name: string;
+  bankCode: string;
+  accountNumber: string;
+  reason: string;
+}
+
+export interface PayeeRequestView {
+  status: 'pending' | 'allowed' | 'refused';
+  verifiedName: string | null;
+  /** Set once the owner allows the account. */
+  payeeId: string | null;
+}
+
 export interface SpendingLimits {
+  /** Whether payments move real money. */
+  mode: Mode;
   agentStatus: 'active' | 'paused' | 'revoked';
   policy: Policy | null;
   usage: PolicyInput['usage'];
@@ -69,6 +95,8 @@ export interface PaymentsOptions {
   notFoundGraceMinutes?: number;
 }
 
+/** Enough for real work, and too few to bury a bad account among good ones. */
+const MAX_PENDING_PAYEES = 5;
 const UUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export class PaymentsService {
@@ -80,6 +108,10 @@ export class PaymentsService {
     this.db = options.db;
     this.kora = options.kora;
     this.now = options.now ?? (() => new Date());
+  }
+
+  get mode(): Mode {
+    return this.kora.mode;
   }
 
   /** The only way an agent can ask for money to move. */
@@ -171,6 +203,109 @@ export class PaymentsService {
     return toView(row);
   }
 
+  /** Newest first. An agent only ever sees its own. */
+  async listPayments(agentId: string, limit: number): Promise<PaymentSummary[]> {
+    const rows = await sql(
+      this.db.manager,
+      `SELECT i.*, p.name AS payee_name FROM payment_intents i LEFT JOIN payees p ON p.id = i.payee_id
+       WHERE i.agent_id = $1 ORDER BY i.created_at DESC, i.id LIMIT $2`,
+      [agentId, limit],
+    );
+    return rows.map((r) => ({
+      ...toView(r), payeeName: r.payee_name, amount: BigInt(r.amount), currency: r.currency, purpose: r.purpose,
+      idempotencyKey: r.idempotency_key, createdAt: r.created_at,
+    }));
+  }
+
+  /** Takes back a payment the owner has not answered yet. Nothing was reserved or sent, so no money moves. */
+  async cancelPayment(agentId: string, intentId: string): Promise<PaymentView> {
+    await this.getPayment(agentId, intentId); // it exists, and belongs to this agent
+    return this.db.transaction(async (tx) => {
+      // The same lock an approval takes, so the owner and the agent cannot both win.
+      await lockAgent(tx, agentId);
+      const intent = await lockIntent(tx, intentId);
+      if (intent.status === 'cancelled') return toView(intent);
+      if (intent.status !== 'held') {
+        throw new UserError('Only a payment waiting for the owner can be cancelled. Check its status.', 409);
+      }
+      const now = this.now();
+      const approval = (await one(tx, 'SELECT * FROM approvals WHERE intent_id = $1', [intentId]))!;
+      if (approval.expires_at <= now) return this.expire(tx, now, approval, intent);
+      await tx.query(`UPDATE approvals SET decision = 'cancelled', decided_at = $2 WHERE id = $1`, [approval.id, now]);
+      const reason = { code: 'CANCELLED_BY_AGENT', message: 'The agent cancelled this payment.' };
+      const cancelled = await this.move(tx, intent, 'cancelled', [reason]);
+      await audit(tx, now, `agent:${agentId}`, 'payment.cancelled', agentId, { intentId });
+      return toView(cancelled);
+    });
+  }
+
+  /**
+   * Suggests an account to the owner. It cannot be paid until they accept it. Asking again about the same
+   * account only reports where it stands.
+   */
+  async requestPayee(agentId: string, request: PayeeRequest): Promise<PayeeRequestView> {
+    const { policy, agentStatus } = await this.getLimits(agentId);
+    if (agentStatus !== 'active') throw new UserError('You are paused, so you cannot suggest payees.', 409);
+    const known = await this.findPayeeRequest(this.db.manager, agentId, request);
+    if (known) return known;
+
+    const verifiedName = await this.lookUpAccount(
+      agentId, request.bankCode, request.accountNumber, policy?.currency ?? 'NGN',
+    );
+    if (verifiedName === null) {
+      throw new UserError('Kora could not find this account. Check the bank code and account number.');
+    }
+    return this.db.transaction(async (tx) => {
+      const agent = await lockAgent(tx, agentId);
+      const raced = await this.findPayeeRequest(tx, agentId, request);
+      if (raced) return raced;
+      const waiting = await one(
+        tx, `SELECT count(*) AS n FROM payee_requests WHERE agent_id = $1 AND status = 'pending'`, [agentId],
+      );
+      if (Number(waiting!.n) >= MAX_PENDING_PAYEES) {
+        throw new UserError('The owner already has several of your suggestions to review. Wait for an answer first.', 409);
+      }
+      const now = this.now();
+      const row = await one(
+        tx,
+        `INSERT INTO payee_requests (owner_id, agent_id, name, bank_code, account_number, verified_name, reason, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING id`,
+        [
+          agent.owner_id, agentId, request.name, request.bankCode, request.accountNumber, verifiedName,
+          request.reason, now,
+        ],
+      );
+      // Another of this owner's agents can suggest the same account at the same moment.
+      if (row) {
+        await audit(tx, now, `agent:${agentId}`, 'payee.requested', agentId, { requestId: row.id, ...request, verifiedName });
+      }
+      return { status: 'pending', verifiedName, payeeId: null };
+    });
+  }
+
+  /** The owner's payee list wins: a payee they later stopped is refused, even if they once accepted it. */
+  private async findPayeeRequest(tx: Tx, agentId: string, request: PayeeRequest): Promise<PayeeRequestView | undefined> {
+    const params = [agentId, request.bankCode, request.accountNumber];
+    const payee = await one(
+      tx,
+      `SELECT p.id, p.allowlisted, p.verified_name FROM payees p JOIN agents g ON g.owner_id = p.owner_id
+       WHERE g.id = $1 AND p.bank_code = $2 AND p.account_number = $3`,
+      params,
+    );
+    if (payee?.allowlisted) return { status: 'allowed', verifiedName: payee.verified_name, payeeId: payee.id };
+    const asked = await one(
+      tx,
+      `SELECT r.status, r.verified_name FROM payee_requests r JOIN agents g ON g.owner_id = r.owner_id
+       WHERE g.id = $1 AND r.bank_code = $2 AND r.account_number = $3`,
+      params,
+    );
+    if (asked?.status === 'pending') return { status: 'pending', verifiedName: asked.verified_name, payeeId: null };
+    if (asked || payee) {
+      return { status: 'refused', verifiedName: (asked ?? payee)!.verified_name, payeeId: null };
+    }
+    return undefined;
+  }
+
   async getLimits(agentId: string): Promise<SpendingLimits> {
     const tx = this.db.manager;
     const agent = await one(tx, 'SELECT * FROM agents WHERE id = $1', [agentId]);
@@ -182,6 +317,7 @@ export class PaymentsService {
       [agent.owner_id],
     );
     return {
+      mode: this.mode,
       agentStatus: agent.status,
       policy: await loadPolicy(tx, agentId),
       usage: await loadUsage(tx, agentId, this.now()),
@@ -253,7 +389,7 @@ export class PaymentsService {
       const agent = await lockAgent(tx, found.agent_id);
       const intent = await lockIntent(tx, found.intent_id);
       const approval = (await one(tx, 'SELECT * FROM approvals WHERE id = $1', [found.id]))!;
-      if (approval.decision) throw new UserError('This approval was already used or has expired.', 409);
+      if (approval.decision) throw new UserError('This approval was already used, was cancelled or has expired.', 409);
 
       const now = this.now();
       if (approval.expires_at <= now) return this.expire(tx, now, approval, intent);

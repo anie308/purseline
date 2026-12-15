@@ -15,6 +15,7 @@
   --bad: light-dark(#a52a1f, #f2907f);
   --bad-bg: light-dark(#fbe9e6, #38201c);
   --good-bg: light-dark(#e3ebfb, #182848);
+  --live: #a3291b;
   --side: light-dark(#0b1f42, #080d17);
   --side-on: light-dark(#1d3767, #1b2740);
   --side-ink: #b4c3e0;
@@ -40,6 +41,7 @@
   --color-bad: var(--bad);
   --color-bad-bg: var(--bad-bg);
   --color-good-bg: var(--good-bg);
+  --color-live: var(--live);
   --color-side: var(--side);
   --color-side-on: var(--side-on);
   --color-side-ink: var(--side-ink);

@@ -3,7 +3,7 @@
 import { refresh } from 'next/cache';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { api, ApiError, apiWithToken, SESSION } from './api';
+import { api, ApiError, apiWithToken, SESSION, walletMode } from './api';
 import { cleanAmount, isAmount } from './format';
 
 // Every action goes through api(), which needs the owner's cookie, and the API checks ownership again.
@@ -32,6 +32,9 @@ async function attempt(work: () => Promise<Result>): Promise<Result> {
 export async function signIn(form: FormData): Promise<Result> {
   const token = text(form, 'token');
   if (!/^awo_[\w-]{20,}$/.test(token)) return { error: 'That is not an owner token. It starts with awo_.' };
+  const tokenMode = token.startsWith('awo_live_') ? 'live' : 'test';
+  const mode = await walletMode();
+  if (mode && mode !== tokenMode) return { error: `That is a ${tokenMode} token, but this dashboard is in ${mode} mode.` };
   try {
     if ((await apiWithToken(token, '/payees')) === 'unauthorized') return { error: 'This token was not recognised.' };
   } catch (error) {
@@ -115,6 +118,14 @@ export async function addPayee(form: FormData): Promise<Result> {
       currency: 'NGN',
     });
     return { done: `Kora says this account belongs to ${payee.verified_name}. If that is right, allow it above.` };
+  });
+}
+
+export async function decidePayee(form: FormData): Promise<Result> {
+  const decision = text(form, 'decision');
+  return attempt(async () => {
+    await api(`/payee-requests/${encodeURIComponent(text(form, 'id'))}/decision`, 'POST', { decision });
+    return { done: decision === 'accept' ? 'Allowed. Agents can pay this account within their limits.' : 'Refused. No agent can pay it.' };
   });
 }
 

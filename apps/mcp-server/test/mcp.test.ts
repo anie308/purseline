@@ -77,14 +77,17 @@ afterAll(async () => {
   await db?.destroy();
 });
 
-it('offers exactly five tools, and tells the agent its limits', async () => {
+it('offers exactly eight tools, and tells the agent its limits and that this is a test', async () => {
   const { tools } = await client.listTools();
   expect(tools.map((t) => t.name).sort()).toEqual([
-    'check_balance', 'get_payment_status', 'get_spending_limits', 'pay_supplier', 'verify_payee',
+    'cancel_payment', 'check_balance', 'get_payment_status', 'get_spending_limits', 'list_payments', 'pay_supplier',
+    'request_payee', 'verify_payee',
   ]);
   const pay = tools.find((t) => t.name === 'pay_supplier')!.description;
   expect(pay).toContain('at most NGN 1000000.00 per payment');
   expect(pay).toContain('above NGN 500000.00 wait');
+  expect(pay).toContain('TEST MODE');
+  expect(client.getServerVersion()?.name).toBe('askoga-test');
 });
 
 it('runs the whole demo', async () => {
@@ -130,6 +133,30 @@ it('runs the whole demo', async () => {
   const log = await asOwner('GET', `/audit?agent_id=${agentId}`);
   expect(log.filter((e: any) => e.action === 'payment.requested')).toHaveLength(3);
   expect((await asOwner('GET', '/intents?status=denied'))[0]).toMatchObject({ amount: '50000.00', requested_payee: '0123456789' });
+});
+
+it('lists its payments, cancels one, and suggests a payee the owner then allows', async () => {
+  const before = await tool('get_spending_limits');
+  const held = await tool('pay_supplier', {
+    payee_id: before.payees[0].payee_id, amount: '600000', purpose: 'shelves', idempotency_key: 'shelves-1',
+  });
+  expect(held).toMatchObject({ outcome: 'pending_approval', mode: 'test' });
+  const list = await tool('list_payments', { limit: 2 });
+  expect(list.payments).toHaveLength(2);
+  expect(list.payments[0]).toMatchObject({
+    payment_id: held.payment_id, outcome: 'pending_approval', amount: '600000.00', idempotency_key: 'shelves-1', payee: 'Example Furniture',
+  });
+  const token = notices.at(-1)!.token;
+  expect(JSON.stringify(list)).not.toContain(token);
+  expect((await tool('cancel_payment', { payment_id: held.payment_id })).outcome).toBe('cancelled');
+  expect(await (await fetch(`${url}/a/${token}`)).text()).toContain('was cancelled');
+
+  const ask = { name: 'New Chairs Ltd', bank_code: '044', account_number: '1111111111', reason: 'Cheaper chairs' };
+  expect(await tool('request_payee', ask)).toMatchObject({ outcome: 'pending_approval', payee_id: null });
+  const [request] = await asOwner('GET', '/payee-requests');
+  await asOwner('POST', `/payee-requests/${request.id}/decision`, { decision: 'accept' });
+  const { payee_id } = await tool('request_payee', ask);
+  expect((await tool('get_spending_limits')).payees).toContainEqual(expect.objectContaining({ payee_id, name: 'New Chairs Ltd' }));
 });
 
 it('reads the balance and looks up an account name', async () => {
@@ -196,7 +223,7 @@ it('gives the owner what the dashboard shows, and nothing from another owner', a
   const stranger = (await new OwnerService(db, kora).createOwner('Someone Else', 'else@example.com')).token;
   const as = (path: string) => fetch(url + path, { headers: { authorization: `Bearer ${stranger}` } });
   expect((await as(`/agents/${agentId}`)).status).toBe(404);
-  for (const path of ['/agents', '/payees', '/intents', '/ledger', '/approvals']) {
+  for (const path of ['/agents', '/payees', '/payee-requests', '/intents', '/ledger', '/approvals']) {
     expect(await (await as(path)).json(), path).toEqual([]);
   }
   const audit = (await (await as('/audit')).json()) as { agent: string | null }[];

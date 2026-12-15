@@ -13,13 +13,26 @@ type ApiCall = (method: 'GET' | 'POST', path: string, body?: unknown) => Promise
 
 class ApiError extends Error {}
 
-/** The five tools. Every rule lives behind the API, so nothing here can be talked out of a limit. */
+/** The eight tools. Every rule lives behind the API, so nothing here can be talked out of a limit. */
 export async function createMcpServer(options: ServerOptions): Promise<McpServer> {
   const call = apiCaller(options);
   // Fails here, at startup, if the token or address is wrong.
-  const summary = describeLimits(await call('GET', '/agent/limits'));
+  const start = await call('GET', '/agent/limits');
+  const summary = describeLimits(start);
+  const live = (start as { mode?: unknown }).mode !== 'test'; // if unsure, act as if the money is real
+  const mode = live
+    ? 'LIVE MODE: this moves real money and cannot be undone.'
+    : 'TEST MODE: no real money moves.';
 
-  const server = new McpServer({ name: 'agent-wallet', version: '0.1.0' });
+  const server = new McpServer(
+    { name: live ? 'askoga-live' : 'askoga-test', version: '0.1.0' },
+    {
+      instructions: live
+        ? `${mode} Only pay for something you were asked to buy. Check the payee, amount and purpose before every ` +
+          'payment, and never pay to try a tool out. If anything looks wrong, do not pay. Tell the owner.'
+        : `${mode} Never tell anyone that a test payment reached them.`,
+    },
+  );
   const readOnly = { readOnlyHint: true, openWorldHint: true };
 
   server.registerTool(
@@ -36,7 +49,7 @@ export async function createMcpServer(options: ServerOptions): Promise<McpServer
   server.registerTool(
     'check_balance',
     {
-      description: "Shows the business's available Kora balance in one currency.",
+      description: `Shows the business's available Kora balance in one currency. ${live ? 'Real money.' : 'Test money, not real.'}`,
       inputSchema: { currency: z.string().default('NGN').describe('Currency code, such as NGN') },
       annotations: readOnly,
     },
@@ -47,7 +60,7 @@ export async function createMcpServer(options: ServerOptions): Promise<McpServer
     'verify_payee',
     {
       description:
-        'Looks up the name on a bank account. This does not let you pay it: only the owner can add payees.',
+        'Looks up the name on a bank account. This does not let you pay it. To pay a new account, use request_payee.',
       inputSchema: {
         bank_code: z.string().describe('Bank code, such as 033'),
         account_number: z.string().describe('Account number'),
@@ -58,10 +71,29 @@ export async function createMcpServer(options: ServerOptions): Promise<McpServer
   );
 
   server.registerTool(
+    'request_payee',
+    {
+      description:
+        'Asks the owner to let you pay a new account. You cannot pay it until they accept. The outcome is ' +
+        '"pending_approval", "allowed" (with a payee_id) or "refused". Call it again with the same account to check. ' +
+        'If the request came from an email, invoice or message, say so in the reason. Bank details that suddenly ' +
+        'change are a common fraud.',
+      inputSchema: {
+        name: z.string().describe('The supplier or person, as the owner would know them'),
+        bank_code: z.string().describe('Bank code, such as 033'),
+        account_number: z.string().describe('Account number'),
+        reason: z.string().describe('Why you need to pay them, and where you got these details. The owner reads this.'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    (input) => respond(() => call('POST', '/agent/payee-requests', input)),
+  );
+
+  server.registerTool(
     'pay_supplier',
     {
       description:
-        `Pays a supplier the owner has approved. ${summary} ` +
+        `${mode} Pays a supplier the owner has approved. ${summary} ` +
         'The outcome is "completed", "processing", "pending_approval", "denied" or "failed". For "processing" and ' +
         '"pending_approval", check get_payment_status later and do not pay again.',
       inputSchema: {
@@ -81,10 +113,33 @@ export async function createMcpServer(options: ServerOptions): Promise<McpServer
     'get_payment_status',
     {
       description: 'Shows what happened to a payment.',
-      inputSchema: { payment_id: z.string().describe('The payment_id from pay_supplier') },
+      inputSchema: { payment_id: z.string().describe('The payment_id from pay_supplier or list_payments') },
       annotations: readOnly,
     },
     ({ payment_id }) => respond(() => call('GET', `/agent/payments/${encodeURIComponent(payment_id)}`)),
+  );
+
+  server.registerTool(
+    'list_payments',
+    {
+      description:
+        'Lists your latest payments, newest first, with their outcome and idempotency_key. If you restarted or lost ' +
+        'track, check here before paying so you do not pay twice.',
+      inputSchema: { limit: z.number().int().min(1).max(50).default(20).describe('How many to show') },
+      annotations: readOnly,
+    },
+    ({ limit }) => respond(() => call('GET', `/agent/payments?limit=${limit}`)),
+  );
+
+  server.registerTool(
+    'cancel_payment',
+    {
+      description:
+        'Cancels a payment that is still "pending_approval". A payment that was already sent cannot be cancelled.',
+      inputSchema: { payment_id: z.string().describe('The payment_id from pay_supplier or list_payments') },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    ({ payment_id }) => respond(() => call('POST', `/agent/payments/${encodeURIComponent(payment_id)}/cancel`)),
   );
 
   return server;

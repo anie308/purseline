@@ -1,5 +1,5 @@
 import { toMajor, toMinor } from './money';
-import type { KoraGateway, KoraStatus, PayoutLookup, PayoutRequest, PayoutResult } from './types';
+import type { KoraGateway, KoraStatus, Mode, PayoutLookup, PayoutRequest, PayoutResult } from './types';
 
 const BASE_URL = 'https://api.korapay.com/merchant/api/v1';
 
@@ -23,18 +23,22 @@ interface Reply {
 
 export interface KoraClientOptions {
   secretKey: string;
+  /** Live has to be asked for. Kora uses one address for both modes, so only the key tells them apart. */
+  mode?: Mode;
   timeoutMs?: number;
   fetch?: typeof fetch;
 }
 
 export class KoraClient implements KoraGateway {
+  readonly mode: Mode;
   readonly #secretKey: string;
   readonly #timeoutMs: number;
   readonly #fetch: typeof fetch;
 
   constructor(options: KoraClientOptions) {
-    if (!options.secretKey.startsWith('sk_test_')) {
-      throw new Error('This project is sandbox only: KORA_SECRET_KEY must start with sk_test_');
+    this.mode = options.mode ?? 'test';
+    if (!options.secretKey.startsWith(`sk_${this.mode}_`)) {
+      throw new Error(`In ${this.mode} mode, the Kora secret key must start with sk_${this.mode}_`);
     }
     this.#secretKey = options.secretKey;
     this.#timeoutMs = options.timeoutMs ?? 30_000;

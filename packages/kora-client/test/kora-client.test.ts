@@ -24,8 +24,17 @@ function client(httpStatus: number, body: unknown) {
   return { kora, calls };
 }
 
-it.each(['sk_live_x', 'pk_test_x', ''])('refuses the key "%s"', (secretKey) => {
-  expect(() => new KoraClient({ secretKey })).toThrow('sandbox only');
+it.each([
+  ['test', 'sk_live_x'], ['test', 'pk_test_x'], ['test', ''],
+  ['live', 'sk_test_x'], ['live', 'pk_live_x'], ['live', ''],
+] as const)('in %s mode, refuses the key "%s"', (mode, secretKey) => {
+  expect(() => new KoraClient({ secretKey, mode })).toThrow(`must start with sk_${mode}_`);
+});
+
+it('is in test mode unless live is asked for', () => {
+  expect(new KoraClient({ secretKey: 'sk_test_x' }).mode).toBe('test');
+  expect(() => new KoraClient({ secretKey: 'sk_live_x' })).toThrow();
+  expect(new KoraClient({ secretKey: 'sk_live_x', mode: 'live' }).mode).toBe('live');
 });
 
 describe('payout', () => {

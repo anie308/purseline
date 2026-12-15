@@ -365,6 +365,123 @@ describe('approvals', () => {
   });
 });
 
+describe('cancelling', () => {
+  it('withdraws a waiting payment, and the owner can no longer approve it', async () => {
+    const s = await setup();
+    const { intentId } = await s.pay(850_000);
+    const cancelled = await payments.cancelPayment(s.agentId, intentId);
+    expect(cancelled).toMatchObject({ status: 'cancelled', reasons: [{ code: 'CANCELLED_BY_AGENT' }] });
+    expect(await payments.cancelPayment(s.agentId, intentId)).toEqual(cancelled); // harmless twice
+    expect(await payments.listPendingApprovals(s.ownerId)).toEqual([]);
+    await expect(payments.decideApprovalByToken(notices[0]!.token, 'approve')).rejects.toThrow('cancelled');
+    later(60 * 24);
+    await payments.reconcile();
+    expect(await s.status(intentId)).toBe('cancelled');
+    expect(kora.payoutCalls).toBe(0);
+    expect((await actions(s.agentId)).filter((a) => a === 'payment.cancelled')).toHaveLength(1);
+  });
+
+  it('refuses once the payment was sent, and for another agent', async () => {
+    const s = await setup();
+    const sent = await s.pay(1_000);
+    await expect(payments.cancelPayment(s.agentId, sent.intentId)).rejects.toThrow('Only a payment waiting');
+    const held = await s.pay(850_000);
+    const other = await owner.createAgent(s.ownerId, 'other');
+    await expect(payments.cancelPayment(other.id, held.intentId)).rejects.toMatchObject({ status: 404 });
+    expect(await s.status(held.intentId)).toBe('held');
+  });
+
+  it('has one winner when the owner approves at the same moment', async () => {
+    const s = await setup({ dailyBudget: naira(10_000_000) });
+    for (let i = 0; i < 8; i++) {
+      const before = kora.payoutCalls;
+      const { intentId } = await s.pay(850_000);
+      const approve = () => payments.decideApprovalByToken(notices.at(-1)!.token, 'approve');
+      const cancel = () => payments.cancelPayment(s.agentId, intentId);
+      const results = await Promise.allSettled(i % 2 ? [approve(), cancel()] : [cancel(), approve()]);
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(kora.payoutCalls - before).toBe((await s.status(intentId)) === 'cancelled' ? 0 : 1);
+    }
+  });
+});
+
+describe('the list of payments', () => {
+  it("is newest first, limited, and only the agent's own", async () => {
+    const s = await setup();
+    await s.pay(1_000, { idempotencyKey: 'first' });
+    later(1);
+    await s.pay(2_000, { idempotencyKey: 'second' });
+    const other = await owner.createAgent(s.ownerId, 'other');
+    expect((await payments.listPayments(s.agentId, 20)).map((p) => p.idempotencyKey)).toEqual(['second', 'first']);
+    expect(await payments.listPayments(s.agentId, 1)).toMatchObject([{ amount: naira(2_000), payeeName: 'Obi Foods' }]);
+    expect(await payments.listPayments(other.id, 20)).toEqual([]);
+  });
+});
+
+describe('a suggested payee', () => {
+  const suggestion = (accountNumber = '1111111111', bankCode = '044') =>
+    ({ name: 'New Chairs Ltd', bankCode, accountNumber, reason: 'Cheaper chairs' });
+
+  it('cannot be paid until the owner accepts it', async () => {
+    const s = await setup();
+    expect(await payments.requestPayee(s.agentId, suggestion())).toEqual({ status: 'pending', verifiedName: 'TEST ACCOUNT', payeeId: null });
+    const [request, ...rest] = await owner.listPayeeRequests(s.ownerId);
+    expect(rest).toEqual([]);
+    expect(request).toMatchObject({ agent: 'procurement', reason: 'Cheaper chairs', name_in_use: false });
+    expect((await payments.getLimits(s.agentId)).payees).toHaveLength(1);
+    expect((await s.pay(1_000, { payeeId: request!.id })).reasons[0]!.code).toBe('PAYEE_UNKNOWN');
+
+    await owner.decidePayeeRequest(s.ownerId, request!.id, 'accept');
+    const { status, payeeId } = await payments.requestPayee(s.agentId, suggestion());
+    expect(status).toBe('allowed');
+    expect((await s.pay(1_000, { payeeId: payeeId! })).status).toBe('processing');
+    await expect(owner.decidePayeeRequest(s.ownerId, request!.id, 'refuse')).rejects.toThrow('already answered');
+  });
+
+  it('stays refused, whichever agent asks again', async () => {
+    const s = await setup();
+    await payments.requestPayee(s.agentId, suggestion());
+    const [request] = await owner.listPayeeRequests(s.ownerId);
+    await owner.decidePayeeRequest(s.ownerId, request!.id, 'refuse');
+    const other = await owner.createAgent(s.ownerId, 'other');
+    expect(await payments.requestPayee(other.id, suggestion())).toMatchObject({ status: 'refused', payeeId: null });
+    expect(await owner.listPayeeRequests(s.ownerId)).toEqual([]);
+    expect(await owner.listPayees(s.ownerId)).toHaveLength(1);
+  });
+
+  it('does not bring back a payee the owner stopped', async () => {
+    const s = await setup();
+    await owner.allowPayee(s.ownerId, s.payeeId, false);
+    expect(await payments.requestPayee(s.agentId, suggestion('0000000000', '033'))).toMatchObject({ status: 'refused' });
+    expect(await owner.listPayeeRequests(s.ownerId)).toEqual([]);
+  });
+
+  it('warns when it has the name of a payee the owner already has', async () => {
+    const s = await setup();
+    await payments.requestPayee(s.agentId, { ...suggestion(), name: ' obi foods' });
+    expect(await owner.listPayeeRequests(s.ownerId)).toMatchObject([{ name_in_use: true }]);
+  });
+
+  it('is limited, even when asked all at once, and refused for a bad account or a paused agent', async () => {
+    const s = await setup();
+    await expect(payments.requestPayee(s.agentId, suggestion('9999999999', '011'))).rejects.toThrow('could not find');
+    const tries = Array.from({ length: 9 }, (_, i) => payments.requestPayee(s.agentId, suggestion(`200000000${i}`)));
+    expect((await Promise.allSettled(tries)).filter((r) => r.status === 'fulfilled')).toHaveLength(5);
+    expect(await owner.listPayeeRequests(s.ownerId)).toHaveLength(5);
+    await owner.setAgentStatus(s.ownerId, s.agentId, 'paused');
+    await expect(payments.requestPayee(s.agentId, suggestion('3000000000'))).rejects.toThrow('paused');
+  });
+
+  it("is only for its own owner to answer", async () => {
+    const s = await setup();
+    const stranger = await setup();
+    await payments.requestPayee(s.agentId, suggestion());
+    const [request] = await owner.listPayeeRequests(s.ownerId);
+    expect(await owner.listPayeeRequests(stranger.ownerId)).toEqual([]);
+    await expect(owner.decidePayeeRequest(stranger.ownerId, request!.id, 'accept')).rejects.toMatchObject({ status: 404 });
+  });
+});
+
 describe('records', () => {
   it.each(['ledger_entries', 'audit_events', 'policies'])('%s cannot be changed or deleted', async (table) => {
     await setup().then((s) => s.pay(1_000));

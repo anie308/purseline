@@ -1,7 +1,8 @@
 import Link from 'next/link';
+import { decide } from '@/lib/actions';
 import { api, type Agent, type Approval, type Payment } from '@/lib/api';
 import { fromKobo, minutesLeft, money, paidByDay, spendable } from '@/lib/format';
-import { Approvals, AutoRefresh } from '@/ui/client';
+import { AutoRefresh, Decisions } from '@/ui/client';
 import { PaidChart } from '@/ui/paid-chart';
 import { Budget, Empty, Page, PaymentsTable, Status } from '@/ui/parts';
 
@@ -26,7 +27,8 @@ export default async function Overview() {
     <Page title="Overview">
       <AutoRefresh seconds={5} />
       <section aria-label="Waiting for you">
-        <Approvals
+        <Decisions
+          action={decide} yes={['approve', 'Approve']} no={['deny', 'Deny']} empty="No payment is waiting for you."
           items={approvals.map((a) => ({
             id: a.id,
             label: `${money(a.amount, a.currency)} to ${a.payee}`,

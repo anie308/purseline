@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, UseGuards } from '@nestjs/common';
+import type { Mode } from '@agent-wallet/kora-client';
 import { formatMoney } from '@agent-wallet/policy-engine';
 import { z } from 'zod';
 import { PaymentsService, type PaymentView } from '../payments/payments';
@@ -13,6 +14,18 @@ const Payment = z.object({
   idempotency_key: z.string(),
 });
 
+const PayeeSuggestion = account.extend({
+  name: z.string().trim().min(1).max(100),
+  reason: z.string().trim().min(1).max(500),
+});
+const History = z.object({ limit: z.coerce.number().int().min(1).max(50).default(20) });
+
+const PAYEE_OUTCOMES = {
+  pending: ['pending_approval', 'Waiting for the owner. You cannot pay this account yet. Call this again later to check.'],
+  allowed: ['allowed', 'The owner allows this account. Use this payee_id to pay it.'],
+  refused: ['refused', 'The owner does not allow payments to this account. Do not suggest it again.'],
+} as const;
+
 const OUTCOMES = {
   requested: ['processing', 'This payment is being processed.'],
   approved: ['processing', 'This payment is allowed and is being sent.'],
@@ -21,12 +34,13 @@ const OUTCOMES = {
   held: ['pending_approval', 'Waiting for the owner. Check its status later. Do not pay again.'],
   denied: ['denied', 'This payment was not made.'],
   failed: ['failed', 'This payment failed and no money was counted against the budget.'],
+  cancelled: ['cancelled', 'You cancelled this payment. It was not made.'],
 } as const;
 
-function present(view: PaymentView) {
+function present(mode: Mode, view: PaymentView) {
   const [outcome, message] = OUTCOMES[view.status];
   const showReasons = outcome === 'denied' || outcome === 'pending_approval';
-  return { payment_id: view.intentId, outcome, message, reasons: showReasons ? view.reasons : [] };
+  return { mode, payment_id: view.intentId, outcome, message, reasons: showReasons ? view.reasons : [] };
 }
 
 /** Everything an agent can do. The MCP server is a thin layer over these routes. */
@@ -44,7 +58,7 @@ export class AgentController {
   async balance(@CallerId() agentId: string, @Query('currency') code: string) {
     const wanted = parse(currency, code);
     const available = await this.payments.checkBalance(agentId, wanted);
-    return { currency: wanted, available: majorString(available), display: formatMoney(available, wanted) };
+    return { mode: this.payments.mode, currency: wanted, available: majorString(available), display: formatMoney(available, wanted) };
   }
 
   @Post('verify-payee')
@@ -58,7 +72,7 @@ export class AgentController {
     return {
       found: name !== null,
       account_name: name,
-      message: 'This only looks up the name. Only the owner can add a payee you can pay.',
+      message: 'This only looks up the name. To pay a new account, suggest it with request_payee. The owner decides.',
     };
   }
 
@@ -74,11 +88,42 @@ export class AgentController {
       purpose: input.purpose,
       idempotencyKey: input.idempotency_key,
     });
-    return present(view);
+    return present(this.payments.mode, view);
+  }
+
+  @Post('payee-requests')
+  @HttpCode(200)
+  async suggestPayee(@CallerId() agentId: string, @Body() body: unknown) {
+    const input = parse(PayeeSuggestion, body);
+    const view = await this.payments.requestPayee(agentId, {
+      name: input.name, bankCode: input.bank_code, accountNumber: input.account_number, reason: input.reason,
+    });
+    const [outcome, message] = PAYEE_OUTCOMES[view.status];
+    return { outcome, message, account_name: view.verifiedName, payee_id: view.payeeId };
+  }
+
+  @Get('payments')
+  async history(@CallerId() agentId: string, @Query() query: unknown) {
+    const rows = await this.payments.listPayments(agentId, parse(History, query).limit);
+    return {
+      payments: rows.map((r) => {
+        const { message: _, ...view } = present(this.payments.mode, r);
+        return {
+          ...view, payee: r.payeeName, amount: majorString(r.amount), currency: r.currency, purpose: r.purpose,
+          idempotency_key: r.idempotencyKey, requested_at: r.createdAt,
+        };
+      }),
+    };
+  }
+
+  @Post('payments/:id/cancel')
+  @HttpCode(200)
+  async cancel(@CallerId() agentId: string, @Param('id') id: string) {
+    return present(this.payments.mode, await this.payments.cancelPayment(agentId, id));
   }
 
   @Get('payments/:id')
   async status(@CallerId() agentId: string, @Param('id') id: string) {
-    return present(await this.payments.getPayment(agentId, id));
+    return present(this.payments.mode, await this.payments.getPayment(agentId, id));
   }
 }

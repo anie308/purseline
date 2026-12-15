@@ -1,9 +1,10 @@
 import type { SpendingLimits } from '../payments/payments';
 import { majorString } from './input';
 
-export function presentLimits({ agentStatus, policy, usage, payees }: SpendingLimits) {
+export function presentLimits({ mode, agentStatus, policy, usage, payees }: SpendingLimits) {
   const left = (budget: bigint, used: bigint) => majorString(used >= budget ? 0n : budget - used);
   return {
+    mode,
     agent_status: agentStatus,
     limits: policy && {
       currency: policy.currency,

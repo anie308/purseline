@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AskOga: an agent wallet for Kora (unofficial)</title>
-<meta name="description" content="Give your AI agent a wallet, not your Kora key. An open-source MCP server with spending limits, approvals and a log. Sandbox only.">
+<meta name="description" content="Give your AI agent a wallet, not your Kora key. An open-source MCP server with spending limits, approvals and a log. Starts in test mode.">
 <link rel="preload" href="fonts/hanken-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -36,7 +36,7 @@
         <a class="btn" href="#start">Run it locally</a>
         <a class="btn ghost" href="#try">Try a payment</a>
       </div>
-      <p class="notice">Unofficial and open source. Not affiliated with or endorsed by Kora. Sandbox only, so no real money moves.</p>
+      <p class="notice">Unofficial and open source. Not affiliated with or endorsed by Kora. It starts in test mode, where no real money moves.</p>
     </div>
     <div class="collage">
       <div class="shot a">
@@ -101,7 +101,7 @@
         <a href="#try">Try a payment</a>
       </div>
     </div>
-    <p class="not-yet">Need to move real money? AskOga isn't ready for that. It only works with Kora's sandbox.</p>
+    <p class="not-yet">Need to move real money? <a href="docs.html#live">Live mode</a> is there, kept apart from test, but nobody has proved it with a real payout yet. Start in test.</p>
   </section>
 
   <section id="safety" class="fool">
@@ -132,7 +132,7 @@
 
   <section id="developers" class="dev">
     <div>
-      <h2>Five tools over MCP</h2>
+      <h2>Eight tools over MCP</h2>
       <p>Connect Claude, or any client that runs local MCP servers. <a href="docs.html">Read the docs</a>.</p>
       <table>
         <tbody>
@@ -140,6 +140,9 @@
           <tr><th scope="row"><code>get_payment_status</code></th><td>See what happened to it</td></tr>
           <tr><th scope="row"><code>get_spending_limits</code></th><td>See limits, budget left and payees</td></tr>
           <tr><th scope="row"><code>verify_payee</code></th><td>Look up the name on an account</td></tr>
+          <tr><th scope="row"><code>request_payee</code></th><td>Suggest someone new to pay</td></tr>
+          <tr><th scope="row"><code>list_payments</code></th><td>See what it already paid</td></tr>
+          <tr><th scope="row"><code>cancel_payment</code></th><td>Take back a request that is waiting</td></tr>
           <tr><th scope="row"><code>check_balance</code></th><td>See the Kora balance</td></tr>
         </tbody>
       </table>
@@ -150,7 +153,7 @@
       "command": "pnpm",
       "args": [
         "--silent", "--dir",
-        "/path/to/agent-wallet/apps/mcp-server",
+        "/path/to/askoga/apps/mcp-server",
         "start"
       ],
       "env": { "AGENT_WALLET_TOKEN": "awt_..." }
@@ -162,10 +165,13 @@
   <section id="start" class="start">
     <div class="head">
       <h2>Run it on your machine</h2>
-      <p>You need Node 22, pnpm and Docker. It starts with a pretend Kora, so you don't need an account.</p>
+      <p>You need Git, Node 22, pnpm and Docker. It starts with a pretend Kora, so you don't need an account. <a href="docs.html#quick-start">See every step in the docs</a>.</p>
     </div>
     <ol>
-      <li><div><b>Install it</b><span>From the project folder, after copying <code>.env.example</code> to <code>.env</code>.</span></div><pre tabindex="0"><code>pnpm install</code></pre></li>
+      <li><div><b>Get the code</b><span>Download it from <a href="https://github.com/anie308/askoga">GitHub</a> and go into its folder.</span></div><pre tabindex="0"><code>git clone https://github.com/anie308/askoga.git
+cd askoga</code></pre></li>
+      <li><div><b>Install it</b><span>The second command creates your settings file.</span></div><pre tabindex="0"><code>pnpm install
+cp .env.example .env</code></pre></li>
       <li><div><b>Start the database</b><span>Postgres keeps the payments, ledger and log.</span></div><pre tabindex="0"><code>docker compose -f infra/docker-compose.yml up -d</code></pre></li>
       <li><div><b>Create a made-up business</b><span>This prints your owner token and an agent token.</span></div><pre tabindex="0"><code>pnpm seed</code></pre></li>
       <li><div><b>Start the API and dashboard</b><span>Use two terminals, then open localhost:3000.</span></div><div class="two"><pre tabindex="0"><code>pnpm start</code></pre><pre tabindex="0"><code>pnpm dashboard</code></pre></div></li>
@@ -180,6 +186,7 @@
   </div>
   <nav aria-label="Footer">
     <a href="docs.html">Docs</a>
+    <a href="https://github.com/anie308/askoga">GitHub</a>
     <a href="terms.html">Terms</a>
     <a href="privacy.html">Privacy</a>
     <a href="contact.html">Contact</a>

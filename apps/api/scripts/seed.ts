@@ -1,13 +1,15 @@
 /** Creates a made-up business with one agent and two suppliers, and prints their tokens once. */
 import { loadConfig } from '../src/config';
 import { createDataSource } from '../src/db';
+import { claimMode } from '../src/mode';
 import { OwnerService } from '../src/owner/owner';
 
 const naira = (n: number) => BigInt(n) * 100n;
-const config = loadConfig(process.env);
+const config = loadConfig(process.env); // test only: refuses live mode
 const db = await createDataSource(config.DATABASE_URL).initialize();
 try {
   await db.runMigrations();
+  await claimMode(db, config.kora.mode);
   const owners = new OwnerService(db, config.kora);
   const owner = await owners.createOwner('Made-up Office Supplies', 'owner@example.com');
   const agent = await owners.createAgent(owner.id, 'procurement');
