@@ -140,6 +140,13 @@ input[type=radio] { accent-color: #7fa6ff; width: 18px; height: 18px; margin: 0;
 .answers img { flex: none; border-radius: 9px; box-shadow: 0 0 0 1px #ffffff2e; }
 .answers h3 { font-size: 1.15rem; color: var(--yellow); }
 .answers p { margin-top: 3px; color: #dde5f3; }
+.turn { position: relative; }
+.typing { position: absolute; top: 0; left: 0; display: flex; gap: 6px; padding: 18px 20px; border-radius: 18px 18px 18px 4px; background: var(--pale); color: var(--dim); }
+.typing.right { top: 10px; right: 0; left: auto; border-radius: 18px 18px 4px 18px; background: var(--navy); color: var(--yellow); }
+.typing i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: typing 1s infinite ease-in-out; }
+.typing i:nth-child(2) { animation-delay: 0.15s; }
+.typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-4px); } }
 .arriving .receipt { visibility: hidden; }
 h3 { margin: 0; font-size: 1.4rem; line-height: 1.2; letter-spacing: -0.015em; font-weight: 650; }
 

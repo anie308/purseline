@@ -1,5 +1,5 @@
-import { AnimatePresence, motion, MotionConfig, useInView } from 'motion/react';
-import { Component, lazy, Suspense, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion, MotionConfig, useInView, useReducedMotion } from 'motion/react';
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import icon from '../img/icon.svg';
 import logo from '../img/logo.svg';
@@ -17,6 +17,7 @@ const Oga = lazy(() => import('./oga'));
 export function FoolTheAgent({ exchanges, stage }: { exchanges: Exchange[]; stage: HTMLElement }) {
   const [picked, setPicked] = useState(0);
   const [clicks, setClicks] = useState(0);
+  const [answers, setAnswers] = useState(0);
   const near = useInView(useRef(stage), { once: true, margin: '400px' });
   const inView = useInView(useRef(stage));
   const now = exchanges[picked]!;
@@ -34,32 +35,77 @@ export function FoolTheAgent({ exchanges, stage }: { exchanges: Exchange[]; stag
       </div>
       <div className="exchange" aria-live="polite">
         <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div key={picked} exit={{ opacity: 0, transition: { duration: 0.12 } }}>
-            <motion.p
-              className="asks" style={{ originX: 0, originY: 1 }}
-              initial={{ opacity: 0, scale: 0.8, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ type: 'spring', bounce: 0.3, duration: 0.5 }}
-            >
-              <span className="sr">The agent: </span>{now.asks}
-            </motion.p>
-            <motion.div
-              className="answers" style={{ originX: 1, originY: 1 }}
-              initial={{ opacity: 0, scale: 0.8, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ type: 'spring', bounce: 0.3, duration: 0.5, delay: 0.35 }}
-            >
-              <img src={icon} width="36" height="36" alt="AskOga:" />
-              <div><h3>{now.verdict}</h3><p>{now.why}</p></div>
-            </motion.div>
+          <motion.div key={clicks} exit={{ opacity: 0, transition: { duration: 0.12 } }}>
+            <Talk exchange={now} onAnswer={() => setAnswers((n) => n + 1)} />
           </motion.div>
         </AnimatePresence>
       </div>
       {createPortal(
         <Fallback picture={picture}>
-          <Suspense fallback={picture}>{near ? <Oga refusals={clicks} running={inView} /> : picture}</Suspense>
+          <Suspense fallback={picture}>{near ? <Oga refusals={answers} running={inView} /> : picture}</Suspense>
         </Fallback>,
         stage,
       )}
     </MotionConfig>
+  );
+}
+
+/** When each thing happens, in milliseconds: the agent types, asks, then AskOga types and answers. */
+const STEPS = [0, 900, 1300, 2400];
+
+/** Each side types before it speaks. The bubbles keep their space from the start, so nothing below them jumps. */
+function Talk({ exchange, onAnswer }: { exchange: Exchange; onAnswer: () => void }) {
+  const still = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref, { once: true, amount: 0.4 });
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (!seen) return;
+    const timers = (still ? [] : STEPS).map((ms, i) => setTimeout(() => {
+      setStep(i + 1);
+      if (i === STEPS.length - 1) onAnswer();
+    }, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [seen, still]);
+
+  return (
+    <div ref={ref}>
+      <Turn typing={step === 1} spoken={still || step >= 2} side="left">
+        <p className="asks"><span className="sr">The agent: </span>{exchange.asks}</p>
+      </Turn>
+      <Turn typing={step === 3} spoken={still || step >= 4} side="right">
+        <div className="answers">
+          <img src={icon} width="36" height="36" alt="AskOga:" />
+          <div><h3>{exchange.verdict}</h3><p>{exchange.why}</p></div>
+        </div>
+      </Turn>
+    </div>
+  );
+}
+
+function Turn({ typing, spoken, side, children }: {
+  typing: boolean; spoken: boolean; side: 'left' | 'right'; children: ReactNode;
+}) {
+  const origin = { originX: side === 'left' ? 0 : 1, originY: 1 };
+  const hidden = { opacity: 0, scale: 0.8, y: 16 };
+  const shown = { opacity: 1, scale: 1, y: 0 };
+  return (
+    <div className="turn">
+      <motion.div style={origin} initial={false} animate={spoken ? shown : hidden} transition={{ type: 'spring', bounce: 0.3, duration: 0.5 }}>
+        {children}
+      </motion.div>
+      <AnimatePresence>
+        {typing && (
+          <motion.span
+            className={`typing ${side}`} style={origin} aria-hidden="true"
+            initial={hidden} animate={shown} exit={{ opacity: 0, transition: { duration: 0.1 } }}
+            transition={{ type: 'spring', bounce: 0.3, duration: 0.35 }}
+          >
+            <i /><i /><i />
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
